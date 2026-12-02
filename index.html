@@ -529,25 +529,41 @@ body.running{background:#0a0d1a;}
       <input class="time-inp" name="restMinutes" type="number" min="0" step="1" inputmode="numeric" required>
     </label>
     <p class="record-tip" id="savedWorkPreview" aria-live="polite"></p>
-    <p class="record-tip">수입·완료 건수·프로모션은 이번 세션의 실적을 입력하세요. 기본수입에는 프로모션을 빼고 적으세요.</p>
-    <label class="break-field">배민 기본수입 (원)
+    <div class="point-grid">
+      <label><span>수입 입력 기준</span>
+        <select class="time-inp" name="incomeBasis" onchange="previewSavedSession(this.form)">
+          <option value="daily">근무일 누적 총액</option>
+          <option value="dailyBasic">근무일 누적 기본수입</option>
+          <option value="session">이번 세션 기본수입</option>
+        </select>
+      </label>
+      <label><span>건수 입력 기준</span>
+        <select class="time-inp" name="countBasis" onchange="previewSavedSession(this.form)">
+          <option value="daily">근무일 누적</option>
+          <option value="session">이번 세션만</option>
+        </select>
+      </label>
+    </div>
+    <p class="record-tip">누적 총액에는 프로모션을 포함하고, 프로모션 칸에는 이번 세션에 받은 금액만 적으세요.</p>
+    <label class="break-field"><span id="saved_baemin_basic_label">배민 누적 총액 (원)</span>
       <input class="time-inp" name="baemin_basic" type="number" min="0" step="1" inputmode="numeric">
     </label>
-    <label class="break-field">배민 완료 (건)
+    <label class="break-field"><span id="saved_baemin_count_label">배민 누적 완료 (건)</span>
       <input class="time-inp" name="baemin_count" type="number" min="0" step="1" inputmode="numeric">
     </label>
     <label class="break-field">배민 프로모션 (원)
       <input class="time-inp" name="baemin_promo" type="number" min="0" step="1" inputmode="numeric">
     </label>
-    <label class="break-field">쿠팡 기본수입 (원)
+    <label class="break-field"><span id="saved_coupang_basic_label">쿠팡 누적 총액 (원)</span>
       <input class="time-inp" name="coupang_basic" type="number" min="0" step="1" inputmode="numeric">
     </label>
-    <label class="break-field">쿠팡 완료 (건)
+    <label class="break-field"><span id="saved_coupang_count_label">쿠팡 누적 완료 (건)</span>
       <input class="time-inp" name="coupang_count" type="number" min="0" step="1" inputmode="numeric">
     </label>
     <label class="break-field">쿠팡 프로모션 (원)
       <input class="time-inp" name="coupang_promo" type="number" min="0" step="1" inputmode="numeric">
     </label>
+    <p class="record-tip" id="savedPayPreview" aria-live="polite"></p>
     <label class="break-field">배민 근무일 누적 거절 (건)
       <input class="time-inp" name="baemin_daily_rejected" type="number" min="0" step="1" inputmode="numeric">
     </label>
@@ -1108,13 +1124,17 @@ function readCountField(field) {
 function previousWorkInputs() {
   const date = workDateFromInput();
   const start = timerState ? readEditedTime('start',new Date(timerState.startTime)) : null;
+  return workInputsBefore(sessionIsoDate(date),start,timerState?.sessionId);
+}
+
+function workInputsBefore(date,start,sessionId) {
   const lastEnd = Number.isFinite(+start) && start ? +start : Infinity;
   const total = {baemin:{income:0,basic:0,count:0},coupang:{income:0,basic:0,count:0}};
   for (const record of readWorkRecords()) {
-    if (record.date !== date || (timerState?.sessionId && record.sessionId === timerState.sessionId)) continue;
+    if (sessionIsoDate(record.date) !== date || (sessionId && record.sessionId === sessionId)) continue;
     const endTime = String(record.endTime || '').padStart(5,'0');
     const startTime = String(record.startTime || '').padStart(5,'0');
-    const dateIso = '20' + (record.endDate || record.startDate || record.date).replace(/\./g,'-');
+    const dateIso = sessionIsoDate(record.endDate || record.startDate || record.date);
     const end = new Date(dateIso+'T'+endTime);
     if (!record.endDate && endTime < startTime) end.setDate(end.getDate()+1);
     if (!Number.isFinite(+end) || +end > lastEnd) continue;
@@ -1135,10 +1155,14 @@ function normalizedSessionPay(baseline = previousWorkInputs()) {
     const input = readCountField(field);
     if (input != null) pay[field] = input;
   }
-  const incomeBasis = document.getElementById('incomeBasis').value;
+  return sessionPayFromInputs(pay,baseline,document.getElementById('incomeBasis').value,
+    document.getElementById('countBasis').value);
+}
+
+function sessionPayFromInputs(pay,baseline,incomeBasis,countBasis) {
   const dailyIncome = incomeBasis === 'daily';
   const dailyBasic = incomeBasis === 'dailyBasic';
-  const dailyCount = document.getElementById('countBasis').value === 'daily';
+  const dailyCount = countBasis === 'daily';
   for (const [platform,label] of [['baemin','배민'],['coupang','쿠팡']]) {
     const basic = platform+'_basic', promo = platform+'_promo', count = platform+'_count';
     if (dailyIncome) {
@@ -1461,7 +1485,7 @@ function savedSessionElapsed(record) {
   return (end-start)/60000;
 }
 
-const savedSessionNumbers = ["baemin_basic","baemin_count","baemin_promo","coupang_basic","coupang_count","coupang_promo","baemin_daily_rejected","baemin_rejected"];
+const savedSessionNumbers = [...payFields,'baemin_daily_rejected','baemin_rejected'];
 const savedSessionDates = ['startDate','startTime','endDate','endTime','pointDate'];
 let editingSavedSession = null;
 
@@ -1482,7 +1506,9 @@ function openSavedResults() {
   const record = readWorkRecords().find(item => item.sessionId === resultSession.sessionId) || resultSession;
   const form = document.querySelector('#savedResultsOv form');
   const expected = savedSessionSnapshot(record);
-  editingSavedSession = {record,expected};
+  editingSavedSession = {record,expected,prefilled:null};
+  form.elements.incomeBasis.value = document.getElementById('incomeBasis').value;
+  form.elements.countBasis.value = document.getElementById('countBasis').value;
   form.elements.workDate.value = expected.date;
   form.elements.restMinutes.value = Math.max(0,savedSessionElapsed(record)-expected.minutes);
   for (const field of [...savedSessionDates,...savedSessionNumbers,'pointCumulative','points']) {
@@ -1503,7 +1529,63 @@ function previewSavedSession(form) {
     '순근무 ' + roundDuration(elapsed-rest) : '종료 시각과 휴식시간을 확인하세요.';
   fields.points.readOnly = fields.pointCumulative.value !== '';
   fields.pointDate.required = fields.points.value !== '' || fields.pointCumulative.value !== '';
+  const payPreview = document.getElementById('savedPayPreview');
+  try {
+    const {before,pay} = savedSessionPay(fields);
+    payPreview.textContent = [['baemin','배민'],['coupang','쿠팡']].flatMap(([platform,label]) => {
+      const prior = before[platform];
+      const income = pay[platform+'_basic'] ?? pay[platform+'_promo'];
+      const count = pay[platform+'_count'];
+      if (platform === 'coupang' && income == null && count == null && !prior.income && !prior.count) return [];
+      const current = (pay[platform+'_basic'] || 0)+(pay[platform+'_promo'] || 0);
+      const priorAmount = fields.incomeBasis.value === 'dailyBasic' ? prior.basic : prior.income;
+      return [label+' 이전 누적 '+priorAmount.toLocaleString()+'원 · '+prior.count+'건 → 이번 세션 '+
+        (income == null ? '—' : current.toLocaleString()+'원')+' · '+(count == null ? '—' : count+'건')];
+    }).join(' / ');
+  } catch (err) {
+    payPreview.textContent = err.message;
+  }
   return valid ? elapsed-rest : null;
+}
+
+function savedSessionPay(fields) {
+  const {record,expected,prefilled} = editingSavedSession;
+  const date = fields.workDate.value || expected.date;
+  const start = new Date((fields.startDate.value || expected.startDate)+'T'+(fields.startTime.value || expected.startTime));
+  const before = workInputsBefore(date,start,record.sessionId);
+  const incomeBasis = fields.incomeBasis.value;
+  const countBasis = fields.countBasis.value;
+  const amountLabel = incomeBasis === 'daily' ? '누적 총액' :
+    incomeBasis === 'dailyBasic' ? '누적 기본수입' : '이번 기본수입';
+  const defaults = {};
+  for (const [platform,label] of [['baemin','배민'],['coupang','쿠팡']]) {
+    const basic = platform+'_basic', promo = platform+'_promo', count = platform+'_count';
+    document.getElementById('saved_'+basic+'_label').textContent = label+' '+amountLabel+' (원)';
+    document.getElementById('saved_'+count+'_label').textContent =
+      label+(countBasis === 'daily' ? ' 누적 완료' : ' 이번 완료')+' (건)';
+    const otherIncome = incomeBasis === 'daily' ? before[platform].income+(expected[promo] || 0) :
+      incomeBasis === 'dailyBasic' ? before[platform].basic : 0;
+    defaults[basic] = expected[basic] === '' && (incomeBasis !== 'daily' || !expected[promo]) ? '' :
+      String(otherIncome + (expected[basic] || 0));
+    const earlierCount = countBasis === 'daily' ? before[platform].count : 0;
+    defaults[count] = expected[count] === '' ? '' : String(earlierCount + expected[count]);
+    if (!prefilled || fields[basic].value === prefilled[basic]) fields[basic].value = defaults[basic];
+    if (!prefilled || fields[count].value === prefilled[count]) fields[count].value = defaults[count];
+  }
+  editingSavedSession.prefilled = defaults;
+  const input = {};
+  for (const field of payFields) {
+    if (fields[field].value !== '') input[field] = fields[field].valueAsNumber;
+  }
+  const pay = sessionPayFromInputs(input,before,incomeBasis,countBasis);
+  for (const platform of ['baemin','coupang']) {
+    const basic = platform+'_basic', promo = platform+'_promo', count = platform+'_count';
+    if (fields[basic].value === defaults[basic] && fields[promo].value === String(expected[promo])) {
+      pay[basic] = expected[basic] === '' ? undefined : expected[basic];
+    }
+    if (fields[count].value === defaults[count]) pay[count] = expected[count] === '' ? undefined : expected[count];
+  }
+  return {before,pay};
 }
 
 async function saveSavedResults(event) {
@@ -1537,8 +1619,15 @@ async function saveSavedResults(event) {
   }
   const session = {date:fields.workDate.value,minutes};
   for (const field of savedSessionDates) session[field] = fields[field].value;
-  for (const field of [...savedSessionNumbers,'pointCumulative','points']) {
+  for (const field of ['baemin_daily_rejected','baemin_rejected','pointCumulative','points']) {
     session[field] = fields[field].value === '' ? '' : fields[field].valueAsNumber;
+  }
+  try {
+    const {pay} = savedSessionPay(fields);
+    for (const field of payFields) session[field] = pay[field] ?? '';
+  } catch (err) {
+    error.textContent = err.message;
+    return;
   }
   error.textContent = '';
   save.textContent = '저장 중…';

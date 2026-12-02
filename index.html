@@ -498,10 +498,46 @@ body.running{background:#0a0d1a;}
     </div>
 
     <div class="btn-row">
+      <button type="button" class="sbtn sec" id="editSavedResultsBtn" onclick="openSavedResults()" hidden>실적 수정</button>
       <button type="button" class="sbtn sec" id="editSavedRestBtn" onclick="openSavedRest()">휴식시간 수정</button>
       <button type="button" class="sbtn primary" onclick="closeResult()">확인</button>
     </div>
   </div>
+</div>
+
+<div class="ov result-modal" id="savedResultsOv">
+  <form class="modal" onsubmit="saveSavedResults(event)" aria-labelledby="savedResultsTitle">
+    <h2 class="mo-title" id="savedResultsTitle">세션 실적 수정</h2>
+    <p class="record-tip" id="savedResultsSession"></p>
+    <p class="record-tip">수입·완료 건수·프로모션은 이번 세션의 실적을 입력하세요. 기본수입에는 프로모션을 빼고 적으세요.</p>
+    <label class="break-field">배민 기본수입 (원)
+      <input class="time-inp" name="baemin_basic" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label class="break-field">배민 완료 (건)
+      <input class="time-inp" name="baemin_count" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label class="break-field">배민 프로모션 (원)
+      <input class="time-inp" name="baemin_promo" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label class="break-field">쿠팡 기본수입 (원)
+      <input class="time-inp" name="coupang_basic" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label class="break-field">쿠팡 완료 (건)
+      <input class="time-inp" name="coupang_count" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label class="break-field">쿠팡 프로모션 (원)
+      <input class="time-inp" name="coupang_promo" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label class="break-field">배민 근무일 누적 거절 (건)
+      <input class="time-inp" name="baemin_daily_rejected" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <p class="record-tip">거절은 근무일 누적값이며, 그날의 마지막 입력값을 사용합니다.</p>
+    <p class="record-tip" id="savedResultsError" role="alert"></p>
+    <div class="btn-row">
+      <button type="button" class="sbtn sec" onclick="hideOverlay('savedResultsOv')">취소</button>
+      <button type="submit" class="sbtn primary">저장</button>
+    </div>
+  </form>
 </div>
 
 <div class="ov result-modal" id="savedRestOv">
@@ -1493,13 +1529,66 @@ async function saveSessionRest(event) {
   }
 }
 
-function canAddSavedPoints(record) {
-  return !!record?.sessionId && !record.pending && record.points == null && record.pointCumulative == null;
+const savedResultsFields = ["baemin_basic","baemin_count","baemin_promo","coupang_basic","coupang_count","coupang_promo","baemin_daily_rejected"];
+let editingSavedResults = null;
+
+function openSavedResults() {
+  if (!resultSession?.sessionId || resultSession.pending) return;
+  const record = readWorkRecords().find(item => item.sessionId === resultSession.sessionId) || resultSession;
+  const form = document.querySelector('#savedResultsOv form');
+  editingSavedResults = record;
+  for (const field of savedResultsFields) form.elements[field].value = record[field] ?? '';
+  document.getElementById('savedResultsSession').textContent =
+    record.date + ' 근무 · ' + record.startTime + '–' + record.endTime;
+  document.getElementById('savedResultsError').textContent = '';
+  document.getElementById('savedResultsOv').classList.add('show');
+}
+
+async function saveSavedResults(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const save = form.querySelector('[type="submit"]');
+  const error = document.getElementById('savedResultsError');
+  const record = editingSavedResults;
+  if (!record || save.disabled) return;
+  const expected = savedResultsFields.map(field => record[field] == null || record[field] === '' ? '' : Number(record[field]));
+  const results = savedResultsFields.map(field => {
+    const input = form.elements[field];
+    return input.value === '' ? '' : input.valueAsNumber;
+  });
+  if (!results.every(value => value === '' || (Number.isSafeInteger(value) && value >= 0))) {
+    error.textContent = '금액과 건수는 0 이상의 정수로 입력하세요.';
+    return;
+  }
+  error.textContent = '';
+  const controls = Array.from(form.elements);
+  controls.forEach(control => { control.disabled = true; });
+  try {
+    const result = await workRequest({action:'updateWorkSessionResults',sessionId:record.sessionId,
+      expected:JSON.stringify(expected),results:JSON.stringify(results)},true);
+    if (!result.saved || result.sessionId !== record.sessionId || !result.changes) {
+      throw new Error('저장 결과를 확인할 수 없습니다.');
+    }
+    applySavedSessionChanges(record,[{sessionId:record.sessionId,...result.changes}],'savedResultsOv');
+  } catch (err) {
+    error.textContent = err.message === 'unknown action' ? 'Apps Script 새 버전 배포 후 세션 실적을 수정할 수 있습니다.' :
+      err.name === 'AbortError' || err instanceof TypeError ? '시트에 연결할 수 없습니다. 다시 시도하세요.' : err.message;
+  } finally {
+    controls.forEach(control => { control.disabled = false; });
+  }
+}
+
+function canEditSavedPoints(record) {
+  return !!record?.sessionId && !record.pending &&
+    ((record.points == null && record.pointCumulative == null) ||
+      (Number.isFinite(record.points) && Number.isFinite(record.pointCumulative) && !!sessionIsoDate(record.pointDate)));
 }
 
 function openSavedPoints() {
-  if (!canAddSavedPoints(resultSession)) return;
+  if (!canEditSavedPoints(resultSession)) return;
   const record = resultSession;
+  document.getElementById('savedPointsTitle').textContent =
+    record.pointCumulative == null ? '누적 포인트 입력' : '누적 포인트 수정';
   const date = document.getElementById('savedPointsDate');
   const existing = sessionIsoDate(record.pointDate);
   const work = sessionIsoDate(record.date);
@@ -1509,7 +1598,7 @@ function openSavedPoints() {
   date.min = existing || (work < start ? work : start);
   date.max = existing || end;
   const input = document.getElementById('savedPointsCumulative');
-  input.value = '';
+  input.value = record.pointCumulative ?? '';
   document.getElementById('savedPointsSession').textContent =
     record.date + ' 근무 · ' + record.startTime + '–' + record.endTime;
   document.getElementById('savedPointsError').textContent = '';
@@ -1520,7 +1609,7 @@ function openSavedPoints() {
 async function saveSavedPoints(event) {
   event.preventDefault();
   const record = resultSession;
-  if (!canAddSavedPoints(record)) return;
+  if (!canEditSavedPoints(record)) return;
   const date = document.getElementById('savedPointsDate');
   const input = document.getElementById('savedPointsCumulative');
   const save = document.getElementById('savedPointsSave');
@@ -1536,29 +1625,11 @@ async function saveSavedPoints(event) {
   date.disabled = input.disabled = save.disabled = cancel.disabled = true;
   try {
     const result = await workRequest({action:'addSavedSessionPoints',sessionId:record.sessionId,
-      pointDate:date.value,pointCumulative:cumulative/10},true);
+      pointDate:date.value,pointCumulative:cumulative/10,expectedPointCumulative:record.pointCumulative ?? ''},true);
     if (!result.saved || result.sessionId !== record.sessionId || !Array.isArray(result.changes)) {
       throw new Error('저장 결과를 확인할 수 없습니다.');
     }
-    const changes = new Map(result.changes.map(change => [change.sessionId,change]));
-    const applyPoints = item => changes.has(item.sessionId) ?
-      {...item,...changes.get(item.sessionId),awaitingResults:false} : item;
-    const local = readWorkRecords();
-    const confirmed = applyPoints(local.find(item => item.sessionId === record.sessionId) || record);
-    if (loadingWork) {
-      roundRecordChanges.push(...local.filter(item => changes.has(item.sessionId)).map(applyPoints),confirmed);
-    }
-    if (roundRecords) roundRecords = mergeWorkRecords([...roundRecords.map(applyPoints),confirmed]);
-    try {
-      storeWorkRecords([...local.map(applyPoints),confirmed]);
-    } catch {
-      document.getElementById('sheetSyncStatus').textContent = '시트에 저장했습니다. 앱 기록을 새로고침하세요.';
-    }
-    hideOverlay('savedPointsOv');
-    renderWork();
-    showResult(confirmed);
-    if (loadingWork) refreshPointRound();
-    else refreshWork();
+    applySavedSessionChanges(record,result.changes.map(change => ({...change,awaitingResults:false})),'savedPointsOv');
   } catch (err) {
     error.textContent = err.message === 'unknown action' ? 'Apps Script 새 버전 배포 후 누적 포인트를 저장할 수 있습니다.' :
       err.name === 'AbortError' || err instanceof TypeError ? '시트에 연결할 수 없습니다. 다시 시도하세요.' : err.message;
@@ -1567,8 +1638,31 @@ async function saveSavedPoints(event) {
   }
 }
 
+function applySavedSessionChanges(record,updates,overlay) {
+  const changes = new Map(updates.map(change => [change.sessionId,change]));
+  const applyChanges = item => changes.has(item.sessionId) ? {...item,...changes.get(item.sessionId)} : item;
+  const local = readWorkRecords();
+  const confirmed = applyChanges(local.find(item => item.sessionId === record.sessionId) || record);
+  if (loadingWork) {
+    roundRecordChanges.push(...mergeWorkRecords([...roundRecords || [],...local])
+      .filter(item => item.sessionId !== record.sessionId && changes.has(item.sessionId)).map(applyChanges),confirmed);
+  }
+  if (roundRecords) roundRecords = mergeWorkRecords([...roundRecords.map(applyChanges),confirmed]);
+  try {
+    storeWorkRecords([...local.map(applyChanges),confirmed]);
+  } catch {
+    document.getElementById('sheetSyncStatus').textContent = '시트에 저장했습니다. 앱 기록을 새로고침하세요.';
+  }
+  hideOverlay(overlay);
+  renderWork();
+  showResult(confirmed);
+  if (loadingWork) refreshPointRound();
+  else refreshWork();
+}
+
 function showResult(rec){
   resultSession = rec;
+  document.getElementById('editSavedResultsBtn').hidden = !rec.sessionId || rec.pending;
   const elapsed = savedSessionElapsed(rec);
   document.getElementById('editSavedRestBtn').hidden = !rec.sessionId || rec.pending ||
     !/^\d+:\d{2}$/.test(rec.duration) || !Number.isSafeInteger(elapsed) || elapsed <= 0;
@@ -1590,7 +1684,9 @@ function showResult(rec){
   const hasCumulative = Number.isFinite(rec.pointCumulative);
   document.getElementById('res-point-cumulative-row').hidden = !hasCumulative;
   document.getElementById('res-point-cumulative').textContent = hasCumulative ? formatPoints(rec.pointCumulative) : '';
-  document.getElementById('addSavedPointsBtn').hidden = !canAddSavedPoints(rec);
+  const editPoints = document.getElementById('addSavedPointsBtn');
+  editPoints.hidden = !canEditSavedPoints(rec);
+  editPoints.textContent = hasCumulative ? '누적 포인트 수정' : '누적 포인트 입력';
   const dailyRejected = rec.baemin_daily_rejected;
   const stored = document.getElementById('res-acceptance');
   document.getElementById('res-acceptance-label').textContent = dailyRejected != null ?

@@ -99,6 +99,12 @@ body.running{background:#0a0d1a;}
 .rec-l{font-size:11px;color:var(--dim);font-family:var(--mono);}
 .rec-duration{display:block;margin-top:3px;color:#b4bac4;font:600 12px var(--font);}
 .rec-r{font-size:10px;color:var(--mu);}
+.work-record{gap:10px;align-items:flex-start;}
+.work-record .rec-l{min-width:0;line-height:1.4;color:#b4bac4;}
+.work-record .rec-r{flex:none;color:#b4bac4;font:12px/1.45 var(--font);}
+.rec-pay-row{display:grid;grid-template-columns:auto auto;gap:8px;}
+.rec-pay-row span:last-child{text-align:right;font-family:var(--mono);}
+.rec-pay-total{color:var(--tx);font-weight:700;}
 .rec-r.baemin{color:var(--baemin);}
 .rec-r.coupang{color:var(--coupang);}
 .empty{padding:16px;font-size:11px;color:var(--mu);text-align:center;}
@@ -1678,30 +1684,35 @@ function applySavedSessionChanges(record,updates,overlay) {
   else refreshWork();
 }
 
+function sessionIncome(record) {
+  const inputs = [record.baemin_basic,record.baemin_promo,record.coupang_basic,record.coupang_promo];
+  const [baeminBasic,baeminPromo,coupangBasic,coupangPromo] = inputs.map(value => Number(value) || 0);
+  const hasDetails = inputs.some(value => value != null && value !== '' && Number.isFinite(Number(value)));
+  return {
+    baemin:baeminBasic+baeminPromo,coupang:coupangBasic+coupangPromo,
+    delivery:hasDetails ? baeminBasic+coupangBasic : null,
+    promo:hasDetails ? baeminPromo+coupangPromo : null,
+    total:record.totalPay == null || record.totalPay === '' ? null : Number(record.totalPay)
+  };
+}
+
 function showResult(rec){
   resultSession = rec;
   document.getElementById('editSavedResultsBtn').hidden = !rec.sessionId || rec.pending;
   const dur=rec.duration;
   const parts=dur.split(':');
   const hours=parseInt(parts[0]||0)+parseInt(parts[1]||0)/60;
-  const [baeminBasic,baeminPromo,coupangBasic,coupangPromo] =
-    [rec.baemin_basic,rec.baemin_promo,rec.coupang_basic,rec.coupang_promo].map(value => Number(value) || 0);
-  const hasPayDetails = [rec.baemin_basic,rec.baemin_promo,rec.coupang_basic,rec.coupang_promo]
-    .some(value => value != null && value !== '' && Number.isFinite(Number(value)));
-  const bTotal = baeminBasic+baeminPromo;
-  const cTotal = coupangBasic+coupangPromo;
-  const total=Number(rec.totalPay)||0;
+  const income = sessionIncome(rec);
+  const total = income.total || 0;
   const count=Number(rec.totalCount)||0;
   const perCount=count>0?Math.round(total/count):0;
   const perHour=hours>0?Math.round(total/hours):0;
 
   document.getElementById('res-duration').textContent=dur;
-  document.getElementById('res-baemin').textContent=bTotal>0?bTotal.toLocaleString()+'원':'-';
-  document.getElementById('res-coupang').textContent=cTotal>0?cTotal.toLocaleString()+'원':'-';
-  document.getElementById('res-delivery-pay').textContent = hasPayDetails ?
-    (baeminBasic+coupangBasic).toLocaleString()+'원' : '—';
-  document.getElementById('res-promotion-pay').textContent = hasPayDetails ?
-    (baeminPromo+coupangPromo).toLocaleString()+'원' : '—';
+  document.getElementById('res-baemin').textContent = income.baemin > 0 ? income.baemin.toLocaleString()+'원' : '-';
+  document.getElementById('res-coupang').textContent = income.coupang > 0 ? income.coupang.toLocaleString()+'원' : '-';
+  document.getElementById('res-delivery-pay').textContent = income.delivery == null ? '—' : income.delivery.toLocaleString()+'원';
+  document.getElementById('res-promotion-pay').textContent = income.promo == null ? '—' : income.promo.toLocaleString()+'원';
   document.getElementById('res-total').textContent=rec.totalPay == null || rec.totalPay === '' ? '실적 입력 대기' : total.toLocaleString()+'원';
   document.getElementById('res-points').textContent=rec.points == null || rec.points === '' ? '—' : Number(rec.points).toLocaleString()+'P';
   const hasCumulative = Number.isFinite(rec.pointCumulative);
@@ -2024,14 +2035,27 @@ function renderWork() {
     duration.className = 'rec-duration';
     duration.textContent = /^\d+:\d{2}$/.test(record.duration) ?
       '소요 ' + roundDuration(workMinutes(record)) : '소요시간 미기록';
+    if (record.points != null && record.points !== '') duration.textContent += ' · ' + formatPoints(Number(record.points));
     label.append(duration);
     const amount = document.createElement('span');
     amount.className = 'rec-r';
-    amount.textContent = record.awaitingResults
-      ? '실적 입력 대기'
-      : [record.totalPay != null && record.totalPay !== '' ? Number(record.totalPay).toLocaleString() + '원' : '',
-        record.points != null && record.points !== '' ? Number(record.points).toLocaleString() + 'P' : ''].filter(Boolean).join(' · ');
-    item.append(label, amount);
+    const income = sessionIncome(record);
+    if (record.awaitingResults) {
+      amount.textContent = '실적 입력 대기';
+    } else {
+      for (const [key,title] of [['delivery','배달료'],['promo','프로모션'],['total','총수입']]) {
+        if (income[key] == null) continue;
+        const row = document.createElement('span');
+        row.className = key === 'total' ? 'rec-pay-row rec-pay-total' : 'rec-pay-row';
+        const name = document.createElement('span');
+        name.textContent = title;
+        const value = document.createElement('span');
+        value.textContent = income[key].toLocaleString()+'원';
+        row.append(name,value);
+        amount.append(row);
+      }
+    }
+    item.append(label,amount);
     item.addEventListener('click', () => showResult(record));
     list.append(item);
   });

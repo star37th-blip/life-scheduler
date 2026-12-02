@@ -436,6 +436,14 @@ body.running{background:#0a0d1a;}
         <span class="result-val coupang" id="res-coupang">--</span>
       </div>
       <div class="result-row">
+        <span class="result-key">배달료 (프로모션 제외)</span>
+        <span class="result-val" id="res-delivery-pay">—</span>
+      </div>
+      <div class="result-row">
+        <span class="result-key">프로모션</span>
+        <span class="result-val" id="res-promotion-pay">—</span>
+      </div>
+      <div class="result-row">
         <span class="result-key">총 수입</span>
         <span class="result-val" id="res-total">--</span>
       </div>
@@ -1676,8 +1684,12 @@ function showResult(rec){
   const dur=rec.duration;
   const parts=dur.split(':');
   const hours=parseInt(parts[0]||0)+parseInt(parts[1]||0)/60;
-  const bTotal=(Number(rec.baemin_basic)||0)+(Number(rec.baemin_promo)||0);
-  const cTotal=(Number(rec.coupang_basic)||0)+(Number(rec.coupang_promo)||0);
+  const [baeminBasic,baeminPromo,coupangBasic,coupangPromo] =
+    [rec.baemin_basic,rec.baemin_promo,rec.coupang_basic,rec.coupang_promo].map(value => Number(value) || 0);
+  const hasPayDetails = [rec.baemin_basic,rec.baemin_promo,rec.coupang_basic,rec.coupang_promo]
+    .some(value => value != null && value !== '' && Number.isFinite(Number(value)));
+  const bTotal = baeminBasic+baeminPromo;
+  const cTotal = coupangBasic+coupangPromo;
   const total=Number(rec.totalPay)||0;
   const count=Number(rec.totalCount)||0;
   const perCount=count>0?Math.round(total/count):0;
@@ -1686,6 +1698,10 @@ function showResult(rec){
   document.getElementById('res-duration').textContent=dur;
   document.getElementById('res-baemin').textContent=bTotal>0?bTotal.toLocaleString()+'원':'-';
   document.getElementById('res-coupang').textContent=cTotal>0?cTotal.toLocaleString()+'원':'-';
+  document.getElementById('res-delivery-pay').textContent = hasPayDetails ?
+    (baeminBasic+coupangBasic).toLocaleString()+'원' : '—';
+  document.getElementById('res-promotion-pay').textContent = hasPayDetails ?
+    (baeminPromo+coupangPromo).toLocaleString()+'원' : '—';
   document.getElementById('res-total').textContent=rec.totalPay == null || rec.totalPay === '' ? '실적 입력 대기' : total.toLocaleString()+'원';
   document.getElementById('res-points').textContent=rec.points == null || rec.points === '' ? '—' : Number(rec.points).toLocaleString()+'P';
   const hasCumulative = Number.isFinite(rec.pointCumulative);

@@ -400,12 +400,13 @@ body.running{background:#0a0d1a;}
 <div class="ov result-modal" id="closeWorkOv">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="closeWorkTitle">
     <div class="mo-title" id="closeWorkTitle">근무 마감</div>
+    <p class="record-tip" id="closeStaleTip" style="display:none"></p>
     <label class="time-edit-label" for="closeKm">누적 계기판(km) · 선택</label>
     <input class="time-inp" type="text" inputmode="numeric" id="closeKm">
     <p class="record-tip" id="closeError" role="status"></p>
     <div class="btn-row">
-      <button class="sbtn sec" onclick="hideOverlay('closeWorkOv')">취소</button>
-      <button class="sbtn primary" onclick="confirmWorkClose()">마감 확인</button>
+      <button class="sbtn sec" id="closeCancelBtn" onclick="cancelWorkClose()">취소</button>
+      <button class="sbtn primary" id="closeConfirmBtn" onclick="confirmWorkClose()">마감 확인</button>
     </div>
   </div>
 </div>
@@ -833,12 +834,36 @@ function hideOverlay(id) {
   document.getElementById(id).classList.remove('show');
 }
 
-function closeWorkDay() {
+// 근무 마감 창. startAfter가 있으면 '마감 안 한 지난 근무일'을 세션 시작 전에 마감하는 모드:
+// 계기판(km)을 받고 마감한 뒤 startAfter 근무일로 새 세션을 바로 시작한다.
+let closeThenStart = '';
+
+function closeWorkDay(startAfter = '') {
   if (!workDay.openDate || timerState?.running) return;
-  document.getElementById('closeWorkTitle').textContent = workDay.openDate + ' 근무 마감';
+  closeThenStart = startAfter;
+  const stale = !!startAfter;
+  document.getElementById('closeWorkTitle').textContent = workDay.openDate + (stale ? ' 근무가 마감 안 됐어요' : ' 근무 마감');
+  const tip = document.getElementById('closeStaleTip');
+  tip.style.display = stale ? '' : 'none';
+  tip.textContent = stale ? '마감할 때 누적 계기판(km)을 적어 주세요. 그 뒤 ' + startAfter + ' 새 근무가 시작돼요.' : '';
+  document.getElementById('closeConfirmBtn').textContent = stale ? '마감하고 새 근무 시작' : '마감 확인';
+  document.getElementById('closeCancelBtn').textContent = stale ? workDay.openDate + ' 근무에 이어서' : '취소';
   document.getElementById('closeKm').value = '';
   document.getElementById('closeError').textContent = '';
   document.getElementById('closeWorkOv').classList.add('show');
+}
+
+function cancelWorkClose() {
+  hideOverlay('closeWorkOv');
+  // 지난 근무일에 이어서 일하는 경우(새벽까지 이어진 근무 등)
+  if (closeThenStart) startWorkSession(workDay.openDate);
+  closeThenStart = '';
+}
+
+// 오전 6시 전은 전날 근무일 (배민 수집과 같은 기준). 'YY.MM.DD'
+function currentWorkDayStr() {
+  const d = new Date(Date.now() - 6 * 3600 * 1000);
+  return `${String(d.getFullYear()).slice(2)}.${p2(d.getMonth()+1)}.${p2(d.getDate())}`;
 }
 
 function confirmWorkClose() {
@@ -856,6 +881,9 @@ function confirmWorkClose() {
     hideOverlay('closeWorkOv');
     renderWork();
     syncWorkRecords();
+    const next = closeThenStart;
+    closeThenStart = '';
+    if (next) startWorkSession(next);
   }
 }
 
@@ -914,6 +942,11 @@ function handleTimerClick() {
     document.getElementById('continueClosedBtn').textContent = workDay.lastClosed.date + ' 근무에 추가';
     document.getElementById('startTodayBtn').textContent = todayStr() + ' 새 근무';
     document.getElementById('startWorkOv').classList.add('show');
+    return;
+  }
+  // 지난 근무일을 마감하지 않고 다음 날 시작하면 계기판(km)과 마감부터 받는다.
+  if (workDay.openDate && workDay.openDate < currentWorkDayStr()) {
+    closeWorkDay(currentWorkDayStr());
     return;
   }
   startWorkSession(workDay.openDate || todayStr());

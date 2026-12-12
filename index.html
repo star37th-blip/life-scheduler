@@ -260,6 +260,7 @@ body.running{background:#0a0d1a;}
 </div>
 
 <div id="sheetSyncStatus" role="status" aria-live="polite" style="padding:6px 16px;font-size:12px;overflow-wrap:anywhere;"></div>
+<div style="width:100%;max-width:540px;align-self:center;padding:0 16px;"><button class="sbtn sec" id="sheetTokenBtn" type="button" onclick="editSheetToken()" style="flex:none;font-size:12px;padding:4px 10px">시트 토큰</button></div>
 
 <!-- BOTTOM -->
 <div class="bottom">
@@ -908,6 +909,7 @@ document.addEventListener('DOMContentLoaded', () => {
   storeWorkRecords([...oldToday, ...readWorkRecords()]);
   localStorage.removeItem('today_sessions');
   checkResume();
+  renderTokenStatus();
   refreshWork();
 });
 
@@ -1460,18 +1462,47 @@ async function workRequest(params, write = false) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
   try {
-    const fields = new URLSearchParams(params);
+    const token = sheetToken();
+    const fields = new URLSearchParams(token ? {...params, token} : params);
     const response = await fetch(write ? GAS_URL : GAS_URL + '?' + fields, {
       ...(write ? {method:'POST',body:fields} : {}),
       signal: controller.signal, cache: 'no-store'
     });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const result = await response.json();
+    if (result.error === 'unauthorized') {
+      document.getElementById('sheetSyncStatus').textContent =
+        token ? '시트 토큰이 맞지 않습니다. 아래 \'시트 토큰\'을 다시 넣으세요.' : '시트 토큰이 없습니다. 아래 \'시트 토큰 넣기\'를 누르세요.';
+      throw new Error('시트 토큰 확인 필요');
+    }
     if (result.error) throw new Error(result.error);
     return result;
   } finally {
     clearTimeout(timeout);
   }
+}
+
+// 시트 토큰 (12/12): 생활 관리기록 웹앱이 근무 기능도 토큰을 요구함. 이 기기 localStorage에만 저장, 화면에 값은 안 보임
+function sheetToken() {
+  return (localStorage.getItem('sheet_token') || '').trim();
+}
+
+function renderTokenStatus() {
+  document.getElementById('sheetTokenBtn').textContent = sheetToken() ? '시트 토큰 ✓' : '시트 토큰 넣기';
+}
+
+function editSheetToken() {
+  const input = prompt(sheetToken() ? '새 시트 토큰을 붙여넣으세요 (취소하면 그대로)' : '시트 토큰을 붙여넣으세요', '');
+  if (input === null) return;
+  const value = input.replace(/\s+/g, '');
+  if (!value) return;
+  localStorage.setItem('sheet_token', value);
+  renderTokenStatus();
+  const status = document.getElementById('sheetSyncStatus');
+  status.textContent = '토큰을 저장했습니다. 시트 연결 확인 중…';
+  workRequest({action:'ping'})
+    .then(() => { status.textContent = '시트 연결 확인됨'; refreshWork(); })
+    .catch(err => { if (err.message !== '시트 토큰 확인 필요') status.textContent = '시트 연결 실패: ' + err.message; });
 }
 
 async function syncWorkRecords() {

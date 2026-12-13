@@ -116,8 +116,8 @@ for (const open of [true, false]) {
     handleTimerClick();
     assert.ok(closeField('startWorkOv').classList.shown);
     assert.ok(!closeField('closeWorkOv').classList.shown);
-    assert.equal(closeField('continueClosedBtn').textContent, previous + ' 근무에 ${open ? "이어서" : "추가"}');
-    assert.equal(closeField('startTodayBtn').textContent, today + ' 새 근무');
+    assert.equal(closeField('continueClosedBtn').textContent, '12/13 근무에 ${open ? "이어서" : "추가"}');
+    assert.equal(closeField('startTodayBtn').textContent, '12/14 새 근무');
   `;
   const status = open ? '미마감' : '마감';
   test(status+' 당일은 바로 시작', () => app(1)(`

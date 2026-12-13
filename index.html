@@ -6,205 +6,166 @@
 <title>근무 기록</title>
 <style>
 :root{
-  --bg:#0a0a0a;--sf:#111;--sf2:#161616;--bd:#222;--bd2:#2a2a2a;
-  --tx:#e8e8e8;--mu:#444;--dim:#777;
-  --work:#60a5fa;
-  --baemin:#facc15;--coupang:#3b82f6;
-  --font:'SF Pro Display',-apple-system,BlinkMacSystemFont,sans-serif;
-  --mono:'SF Mono','Fira Code',monospace;
+  color-scheme:light;
+  --bg:#FAF9F5;--sf:#FFFFFF;--sf2:#F0EEE6;--bd:#E8E6DC;
+  --tx:#141413;--dim:#6B6A65;--work:#D97757;--pressed:#C6613F;--tint:#F5E6DF;
+  --accent-text:#A4482D;--on-work:#FFFFFF;--danger:#B53B2F;--success:#38744E;
+  --baemin:#876000;--coupang:#386498;--veil:rgba(20,20,19,.28);
+  --shadow:0 1px 2px rgba(20,20,19,.04);
+  --font:-apple-system,'Apple SD Gothic Neo',system-ui,sans-serif;
+  --serif:ui-serif,'New York','Iowan Old Style',Georgia,'AppleMyungjo',serif;
 }
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{height:100%;overflow:hidden;}
-body{
-  font-family:var(--font);background:var(--bg);color:var(--tx);
-  display:flex;flex-direction:column;height:100vh;height:100dvh;
-  transition:background .5s ease;
+@media(prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#262624;--sf:#30302E;--sf2:#1F1E1D;--bd:#3E3E38;
+    --tx:#FAF9F5;--dim:#A6A39A;--tint:#3D2E28;--accent-text:#F09C7D;
+    --danger:#E5806F;--success:#90C7A0;--baemin:#E5C568;--coupang:#93BBE8;
+    --veil:rgba(20,20,19,.56);--shadow:none;
+  }
 }
-body.running{background:#0a0d1a;}
+*{margin:0;padding:0;box-sizing:border-box;letter-spacing:0;-webkit-tap-highlight-color:transparent;}
 [hidden]{display:none!important;}
-.app-nav,.work-view,.round-view{width:100%;max-width:540px;align-self:center;}
-.app-nav,.round-options{display:flex;flex-shrink:0;gap:6px;padding:8px 16px;border-bottom:1px solid var(--bd);}
-.app-nav button,.round-options button,.round-refresh{
-  flex:1;min-height:40px;padding:4px 8px;border:1px solid var(--bd2);border-radius:8px;
-  background:var(--sf2);color:#d4d4d8;font:700 14px var(--font);cursor:pointer;
+body{
+  display:flex;flex-direction:column;align-items:center;height:100vh;height:100dvh;overflow:hidden;
+  background:var(--bg);color:var(--tx);font:14px/1.45 var(--font);word-break:keep-all;
+  overflow-wrap:anywhere;font-variant-numeric:tabular-nums lining-nums;
 }
-.app-nav button[aria-pressed="true"],.round-options button[aria-pressed="true"]{color:#bfdbfe;border-color:var(--work);background:#172033;}
-.app-nav button:focus-visible,.round-options button:focus-visible,.round-refresh:focus-visible{outline:2px solid #e0f2fe;outline-offset:2px;}
-.work-view{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;}
-.work-view .bottom{min-height:110px;}
-.round-view{min-height:0;flex:1;overflow:auto;}
-.round-content{padding:16px;display:grid;gap:12px;}
-.round-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;}
-.round-heading h1{font-size:18px;}
-.round-refresh{flex:none;}
-.round-note{font-size:13px;color:#b4bac4;line-height:1.5;}
-.round-card{padding:12px;border:1px solid var(--bd2);border-radius:8px;background:var(--sf2);}
-.round-card h2{font-size:15px;margin-bottom:4px;}
-.round-card .round-stat{padding:9px 0;}
-.round-card progress{display:block;width:100%;height:10px;margin:10px 0;accent-color:var(--work);}
+button,.time-inp{
+  min-height:44px;min-width:44px;border:1px solid var(--bd);border-radius:11px;
+  background:var(--sf);color:var(--tx);font:600 14px var(--font);padding:8px 12px;
+}
+button,summary{cursor:pointer;touch-action:manipulation;}
+summary{min-height:44px;padding:12px 0;}
+button:disabled{opacity:.45;cursor:not-allowed;background:var(--sf2);box-shadow:none;}
+button:enabled:active{filter:brightness(.91);}
+:focus-visible{outline:2px solid var(--work);outline-offset:2px;}
+.primary,.timer-btn{background:var(--work);color:var(--on-work);border-color:var(--work);font-weight:700;}
+.primary:enabled:active,.timer-btn:active{background:var(--pressed);filter:none;}
+.danger{color:var(--danger);border-color:currentColor;}
+.app-nav,.round-options,.periods{display:flex;background:var(--sf2);padding:3px;border-radius:14px;gap:2px;}
+.app-nav,.round-options{width:calc(100% - 32px);max-width:508px;margin:12px auto 0;flex:none;}
+.app-nav button,.round-options button,.periods button{
+  flex:1;border:0;background:none;color:var(--dim);padding:4px;
+}
+button[aria-pressed=true],.periods .active{color:var(--tx);background:var(--sf);box-shadow:var(--shadow);}
+.session-control,.work-view,.round-view{width:100%;max-width:540px;}
+.session-control,.timer-actions,.work-day,.rec-hdr,.round-stat,.round-heading,.result-row,.btn-row,.resume-btns{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.session-control{padding:14px 16px;border-bottom:1px solid var(--bd);}
+.timer-caption{display:block;font-size:13px;color:var(--dim);}
+.timer-caption:before{content:'';display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin:0 6px 1px 0;}
+.running .timer-caption{color:var(--accent-text);}
+.t-time{font:700 28px/1.15 ui-monospace,monospace;}
+.timer-btn{min-width:106px;}
+.work-view,.round-view{flex:1;min-height:0;overflow-y:auto;padding-bottom:calc(24px + env(safe-area-inset-bottom));}
+.work-view{padding-inline:16px;display:flex;flex-direction:column;}
+.work-view>*{flex:none;}
+.token-control{order:1;}
+#sheetSyncStatus.warning+.token-control{order:0;}
+#tokenDialog{position:fixed;inset:auto 0 0;margin:auto;border:none;color:var(--tx);transform:none;}
+#tokenDialog::backdrop{background:var(--veil);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
+#tokenDialog .time-inp{-webkit-text-security:disc;}
+
+.form-card>.break-field:first-child{margin-top:0;}
+.break-field+.time-edit{margin-top:10px;}
+.topbar,.round-content{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-top:16px;}
+.stat-grid,.summary-meta,.entry-grid,.point-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.stat-card,.summary-meta,.round-card,.work-day,.form-card,fieldset,#breakEdits{
+  min-width:0;background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:16px;box-shadow:var(--shadow);
+}
+.summary-date,.round-card h2,.rec-title,.round-heading h1,.mo-title,.rec-r,.s-val,.result-big-val,.round-stat strong{
+  font:700 17px/1.3 var(--serif);font-variant-numeric:tabular-nums lining-nums;
+}
+.s-val{font-size:clamp(26px,7vw,30px);margin:4px 0;}
+.s-label,.s-sub,.summary-meta,.round-stat,.forecast-hint,.sync-st,.rec-duration,.round-note,.record-tip,.result-key,.result-big-label,.resume-desc{color:var(--dim);}
+.s-sub,.summary-meta small,.forecast-hint,.rec-duration,.sync-st,.round-note,.record-tip,.resume-desc,.result-big-label{font-size:13px;}
+.s-sub{font-size:12px;line-height:1.6;}
+.positive{color:var(--success);}
+#statDayPoints{color:var(--accent-text);}
+.summary-meta{grid-template-columns:1fr .7fr 1.15fr;gap:0;text-align:center;padding:12px 0;}
+.summary-meta>div+div{border-left:1px solid var(--bd);}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.summary-meta b,.summary-meta small{display:block;color:var(--tx);font-size:16px;margin-top:3px;}
+.summary-meta small{color:var(--dim);font-size:12px;}
+.round-card{padding-block:6px;}
+.round-stat{min-height:46px;padding:9px 0;}
+.round-stat+.round-stat,.forecast-hint{border-top:1px solid var(--bd);}
+.round-stat strong{flex:none;color:var(--tx);}
+.round-stat span{flex:1;}
+.rate-input{position:relative;padding:0 12px;min-height:32px;border-radius:999px;border-color:var(--work);color:var(--accent-text);}
+.rate-input:after{content:'';position:absolute;inset:-7px 0;}
+.forecast-hint p{margin-bottom:8px;}
+.work-day{padding:10px 12px 10px 16px;margin-top:12px;font-size:13px;}
+#closeWorkDayBtn{white-space:nowrap;}
+#closeWorkDayBtn:enabled{border-color:var(--dim);}
+.sync-st:empty,#sheetSyncStatus:empty,.record-tip:empty{display:none;}
+.sync-st:not(:empty),#sheetSyncStatus:not(:empty){margin:10px 0;font-size:13px;}
+.sync-st.warning,#sheetSyncStatus.warning{background:var(--tint);color:var(--accent-text);border-radius:12px;padding:12px;}
+#sheetTokenBtn{font-size:13px;margin-top:8px;}
+#sheetTokenBtn.configured{background:none;border:none;color:var(--dim);padding:0;}
+.rec-hdr{margin:16px 0 8px;}
+.rec-title{font-size:16px;}
+.periods .rfbtn{font-size:20px;}
+#list-work{color:var(--dim);text-align:center;}
+.work-record{width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;
+  text-align:left;padding:14px 0;background:none;border:none;border-top:1px solid var(--bd);border-radius:0;}
+.work-record:active{background:var(--sf2);}
+.rec-duration{grid-column:1/-1;font-weight:400;line-height:1.55;font-size:12px;text-wrap:pretty;}
+.round-content{padding:16px;}
+.round-content .round-card{padding:16px;}
+.round-card h2{margin-bottom:6px;}
+.round-card progress{width:100%;height:10px;margin:10px 0;accent-color:var(--work);}
 .round-table{width:100%;border-collapse:collapse;font-size:12px;text-align:right;}
-.round-table th,.round-table td{padding:9px 3px;border-bottom:1px solid var(--bd2);}
+.round-table th,.round-table td{padding:10px 2px;border-bottom:1px solid var(--bd);}
 .round-table th:first-child{text-align:left;}
-.round-table tbody td{font-variant-numeric:tabular-nums;white-space:nowrap;}
-/* ── 타이머와 누적 실적 ── */
-.session-control,.topbar,.work-day,.bottom,#sheetSyncStatus{width:100%;max-width:540px;align-self:center;}
-.session-control{
-  flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:12px 16px;border-bottom:1px solid var(--bd);
-}
-.timer-caption{display:block;color:#a1a1aa;font-size:12px;margin-bottom:4px;}
-.t-time{font:700 24px/1 var(--mono);font-variant-numeric:tabular-nums;}
-.timer-btn{
-  min-height:44px;min-width:104px;padding:0 14px;border:1px solid transparent;border-radius:8px;
-  color:#0b1220;background:#93c5fd;font-size:14px;font-weight:750;cursor:pointer;
-}
-.timer-btn.on{background:#fbc179;color:#271406;}
-.timer-actions{display:flex;align-items:center;gap:8px;}
-.break-btn{
-  min-height:44px;padding:0 12px;border-radius:8px;border:1px solid #475569;background:#172033;
-  color:var(--tx);font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;
-}
-@media(max-width:360px){
-  .t-time{font-size:21px;}
-  .timer-btn{min-width:0;padding:0 10px;}
-  .break-btn{padding:0 10px;}
-}
-.timer-btn:focus-visible,.break-btn:focus-visible,.sbtn:focus-visible{outline:2px solid #e0f2fe;outline-offset:2px;}
-.topbar{padding:12px 16px 8px;flex-shrink:0;}
-.summary-date{font-size:13px;color:#b4bac4;margin-bottom:8px;}
-.stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-.stat-card{min-width:0;background:var(--sf2);border:1px solid var(--bd2);border-radius:8px;padding:10px;}
-.s-label,.s-sub{font-size:12px;color:#b4bac4;}
-.s-val{font:700 clamp(17px,5vw,24px)/1.25 var(--mono);margin:3px 0;font-variant-numeric:tabular-nums;}
-.stat-card:nth-child(2) .s-val{color:#a8cdfd;}
-.summary-meta,.round-stat{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;}
-.summary-meta{padding:10px 2px;color:#d4d4d8;flex-wrap:wrap;}
-#statHourly{flex-basis:100%;font-variant-numeric:tabular-nums;}
-#statDelivery{margin-bottom:3px;color:#d4d4d8;word-break:keep-all;}
-.pay-grid{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:8px 4px;align-items:baseline;margin-top:6px;text-align:right;}
-.pay-grid .result-val{font-size:clamp(12px,3.5vw,14px);}
-.pay-grid .result-key:nth-child(3n+1){text-align:left;}
-.round-stat{border-top:1px solid var(--bd2);padding:10px 2px 2px;color:#b4bac4;}
-.forecast-hint{padding:8px 2px 2px;color:#c4c4cc;font-size:12px;line-height:1.4;}
-.forecast-hint summary{cursor:pointer;}
-.forecast-hint p{margin:5px 0;}
-.round-stat strong{color:#a8cdfd;font:700 15px var(--mono);white-space:nowrap;}
-/* ── 근무일과 기록 목록 ── */
-.work-day{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--bd);}
-.work-day p{flex:1;font-size:13px;color:var(--tx);}
-#list-work{overflow-y:auto;min-height:0;}
-
-.bottom{flex:1;min-height:0;border-top:1px solid var(--bd);display:flex;flex-direction:column;}
-.rec-hdr{display:flex;align-items:center;justify-content:space-between;padding:7px 16px 3px;}
-.rec-title{font-size:9px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase;}
-.rfbtn{background:none;border:1px solid var(--bd);padding:2px 8px;font-size:9px;color:var(--dim);cursor:pointer;}
-.sync-st{font-size:9px;color:var(--mu);padding:0 16px 3px;}
-.rec-item{padding:7px 16px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background .1s;}
-.rec-item:active{background:var(--sf2);}
-.rec-l{font-size:11px;color:var(--dim);font-family:var(--mono);}
-.rec-duration{display:block;margin-top:3px;color:#b4bac4;font:600 12px var(--font);}
-.rec-r{font-size:10px;color:var(--mu);}
-.work-record{gap:10px;align-items:flex-start;}
-.work-record .rec-l{min-width:0;line-height:1.4;color:#b4bac4;}
-.work-record .rec-r{flex:none;color:#b4bac4;font:12px/1.45 var(--font);}
-.rec-pay-row{display:grid;grid-template-columns:auto auto;gap:8px;}
-.rec-pay-row span:last-child{text-align:right;font-family:var(--mono);}
-.rec-pay-total{color:var(--tx);font-weight:700;}
-.rec-r.baemin{color:var(--baemin);}
-.rec-r.coupang{color:var(--coupang);}
-.empty{padding:16px;font-size:11px;color:var(--mu);text-align:center;}
-.period-btn{
-  background:none;border:1px solid var(--bd);
-  padding:2px 7px;font-size:9px;color:var(--mu);cursor:pointer;transition:all .15s;
-  font-family:var(--font);
-}
-.period-btn.active{border-color:var(--work);color:var(--work);}
-
-/* ── OVERLAYS ── */
-.ov{
-  position:fixed;inset:0;background:rgba(0,0,0,.88);
-  display:flex;align-items:flex-end;justify-content:center;
-  z-index:100;opacity:0;visibility:hidden;transition:all .2s;
-}
+.round-table td{white-space:nowrap;}
+/* 입력 창과 명세서 */
+.ov{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;
+  background:var(--veil);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+  opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s;}
 .ov.show{opacity:1;visibility:visible;}
-.modal{
-  width:100%;max-width:480px;background:var(--sf);
-  border-top:1px solid var(--bd2);padding:20px 18px 36px;
-  transform:translateY(16px);transition:transform .2s;
-  max-height:90vh;overflow-y:auto;
-}
-.ov.show .modal{transform:translateY(0);}
-.mo-title{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mu);margin-bottom:16px;}
-
-/* 시간 수정 */
-.time-edit{display:flex;gap:8px;margin-bottom:14px;}
-.time-edit-group{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;}
-.time-edit-label{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);}
-.time-inp{
-  background:var(--sf2);border:1px solid var(--bd2);
-  padding:10px 10px;font-size:18px;font-weight:600;color:var(--tx);
-  font-family:var(--mono);width:100%;outline:none;transition:border-color .15s;
-  color-scheme:dark;
-}
-.time-inp[type=date]{font-size:13px;}
-#endOv .result-section{margin-bottom:12px;}
-.entry-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
-.point-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-.entry-grid label,.point-grid label{min-width:0;}
-.entry-grid span,.point-grid span{display:block;font-size:12px;color:#aaa;margin-bottom:4px;}
-#manualResults legend{color:var(--tx);font-weight:600;padding:0 4px;}
-#manualResults fieldset{border:1px solid var(--bd2);padding:8px 10px;margin:0 0 8px;}
-#breakEdits,#activeBreak{border:1px solid var(--bd2);border-radius:8px;padding:10px;margin-bottom:12px;}
-#breakEdits summary,#activeBreak legend{font-size:14px;font-weight:700;}
-#breakEdits summary{cursor:pointer;}
-.break-field{display:block;margin-top:10px;font-size:13px;color:#c4c4cc;}
-.break-field[hidden]{display:none;}
-.break-field input{margin-top:4px;}
-.break-choice{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;}
-.record-tip{font-size:13px;color:#aaa;margin:10px 0;}
-#recordError{color:#f87171;font-size:12px;margin-bottom:8px;}
-.work-record{width:100%;background:none;border:0;text-align:left;}
-.time-inp:focus{border-color:var(--dim);}
-
-/* 버튼 행 */
-.btn-row{display:flex;gap:6px;margin-top:6px;}
-.sbtn{
-  flex:1;padding:13px;border:none;font-size:12px;font-weight:700;
-  letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .15s;
-}
-.sbtn:active{opacity:.8;}
-.sbtn:disabled{opacity:.25;cursor:not-allowed;}
-.sbtn.primary{background:var(--tx);color:var(--bg);}
-.sbtn.sec{background:var(--sf2);color:var(--dim);border:1px solid var(--bd2);}
-.sbtn.danger{background:var(--sf2);color:#f87171;border:1px solid #3a1a1a;}
-
-/* ── 세션 결과 모달 ── */
-.result-modal{align-items:center;}
-.result-modal .modal{border:1px solid var(--bd2);padding:24px 20px 32px;max-width:360px;}
-.result-section{margin-bottom:18px;}
-.result-section-title{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--mu);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--bd);}
-.result-row{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;}
-.result-key{font-size:11px;color:var(--dim);}
-.result-val{font-size:14px;font-weight:700;font-family:var(--mono);color:var(--tx);}
-.result-val.positive{color:#4ade80;}
-.result-val.negative{color:#f87171;}
-.result-val.baemin{color:var(--baemin);}
-.result-val.coupang{color:var(--coupang);}
-.result-big{text-align:center;padding:16px 0 12px;}
-.result-big-val{font-size:36px;font-weight:700;font-family:var(--mono);color:var(--tx);line-height:1;}
-.result-big-label{font-size:9px;color:var(--mu);letter-spacing:.1em;margin-top:4px;}
-.pace-bar{height:3px;background:var(--bd2);margin:8px 0 4px;overflow:hidden;}
-.pace-fill{height:100%;background:#4ade80;transition:width .5s ease;}
-.pace-fill.over{background:#facc15;}
-
-/* ── 이어서 모달 ── */
-.resume-modal{align-items:center;}
-.resume-modal .modal{border:1px solid var(--bd2);padding:24px 20px 28px;max-width:340px;}
-.resume-act{font-size:28px;margin-bottom:8px;}
-.resume-desc{font-size:12px;color:var(--dim);font-family:var(--mono);margin-bottom:20px;}
-.resume-btns{display:flex;gap:8px;}
-.rbtn{flex:1;padding:11px;border:1px solid var(--bd2);background:var(--sf2);font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);cursor:pointer;transition:all .15s;}
-.rbtn.primary{background:var(--tx);color:var(--bg);border-color:var(--tx);}
+.modal{scroll-padding-bottom:96px;width:100%;max-width:480px;max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--bg);padding:10px 16px 0;border-radius:22px 22px 0 0;transform:translateY(16px);transition:transform .18s;}
+.ov.show .modal{transform:none;}
+.modal:before{content:'';display:block;width:38px;height:4px;background:var(--bd);border-radius:999px;margin:0 auto 16px;}
+.mo-title,.round-heading h1{font-size:18px;}
+.mo-title{margin-bottom:16px;}
+.btn-row,.resume-btns{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--bd);margin-top:16px;
+  padding:12px 0 max(16px,env(safe-area-inset-bottom));}
+.btn-row button,.resume-btns button{flex:1;align-self:stretch;}
+#startWorkOv .btn-row{position:static;padding-bottom:0;}
+#startWorkOv .modal{padding-bottom:max(16px,env(safe-area-inset-bottom));}
+.time-edit{display:flex;gap:8px;}
+.time-edit-group{flex:1;min-width:0;}
+.time-edit-group,.break-field,#acceptanceFields label{display:grid;gap:5px;font-size:14px;}
+.break-field,.time-edit+.time-edit,#acceptanceFields label,#skipAcceptance{margin-top:10px;}
+.time-inp{width:100%;max-width:100%;min-width:0;font:400 16px var(--font);padding:8px;background:var(--bg);}
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;padding-inline:5px;}
+.form-card,fieldset,#breakEdits{margin:12px 0;}
+fieldset{padding-top:8px;}
+legend,summary{font-size:14px;font-weight:600;}
+legend{padding:0 4px;}
+.entry-grid span,.point-grid span{display:block;margin-bottom:5px;font-size:13px;}
+.form-card.point-grid label:first-child,#savedResultsOv .point-grid label{grid-column:1/-1;}
+.break-choice{display:flex;align-items:center;gap:8px;min-height:44px;}
+.break-choice input{accent-color:var(--work);width:20px;height:20px;}
+.record-tip,.resume-desc{margin:10px 0;line-height:1.55;}
+#recordError,#savedResultsError,#closeError,.negative{color:var(--danger);}
+.result-section{margin-bottom:16px;}
+.result-section-title{font-size:14px;font-weight:700;padding-bottom:8px;border-bottom:1px solid var(--bd);margin-bottom:5px;}
+.result-row{padding:4px 0;}
+.result-val{font-weight:700;text-align:right;}
+.baemin{color:var(--baemin);}
+.coupang{color:var(--coupang);}
+.pay-grid{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px 4px;text-align:right;background:var(--sf2);border-radius:12px;padding:12px;margin-top:8px;}
+.pay-grid .result-key:nth-child(3n+1){text-align:left;}
+.result-big{text-align:center;padding:10px 0;}
+.result-big-val,.resume-act{font-size:28px;}
+.pace-bar{height:7px;background:var(--bd);overflow:hidden;border-radius:999px;margin:8px 0;}
+.pace-fill{height:100%;background:var(--work);}
+.pace-label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);}
 </style>
 </head>
 <body>
@@ -232,7 +193,7 @@ body.running{background:#0a0d1a;}
     <div class="stat-card">
       <div class="s-label">근무일 수입</div>
       <div class="s-val" id="statToday">—</div>
-      <div class="s-sub" id="statDelivery"></div>
+      <div class="s-sub"><span class="sr-only" id="statDelivery"></span><span aria-hidden="true" id="deliveryValue"></span></div>
       <div class="s-sub" id="statGoalSub"></div>
     </div>
     <div class="stat-card">
@@ -242,38 +203,41 @@ body.running{background:#0a0d1a;}
     </div>
   </div>
   <div class="summary-meta">
-    <span id="statWorkTime">근무 0분</span><span id="statWorkCount">배달 0건</span>
-    <span id="statHourly"></span>
+    <div><span class="sr-only" id="statWorkTime"></span><span aria-hidden="true">근무시간<b id="workTimeValue"></b></span></div>
+    <div><span class="sr-only" id="statWorkCount"></span><span aria-hidden="true">배달<b id="workCountValue"></b></span></div>
+    <div><span class="sr-only" id="statHourly"></span><span aria-hidden="true">시급<b id="hourlyValue"></b><small id="hourlyExcluded"></small></span></div>
   </div>
-  <div class="round-stat">
-    <span id="statRoundLabel">배민 2주 누적</span><strong id="statRoundPoints">—</strong>
+  <div class="round-card">
+    <div class="round-stat">
+      <span id="statRoundLabel">배민 2주 누적</span><strong id="statRoundPoints">—</strong>
+    </div>
+    <div class="round-stat">
+      <span id="statOfficialRateLabel">2주 확정 수락률 · 배민 앱</span><button type="button" class="rate-input" onclick="openAcceptance()" aria-label="확정 수락률 입력">입력</button><strong id="statOfficialRate">—</strong>
+    </div>
+    <div class="round-stat">
+      <span id="statAcceptanceLabel">2주 예상 누적 수락률</span><strong id="statAcceptance">—</strong>
+    </div>
+    <details class="forecast-hint" id="rejectionForecast" hidden>
+      <summary id="nextOfferGuide"></summary>
+      <p id="nextOfferEstimate"></p>
+      <p id="forecastBasis"></p>
+    </details>
   </div>
-  <div class="round-stat">
-    <span id="statOfficialRateLabel">2주 확정 수락률 · 배민 앱</span><button type="button" onclick="openAcceptance()" aria-label="확정 수락률 입력">입력</button><strong id="statOfficialRate">—</strong>
-  </div>
-  <div class="round-stat">
-    <span id="statAcceptanceLabel">2주 예상 누적 수락률</span><strong id="statAcceptance">—</strong>
-  </div>
-  <details class="forecast-hint" id="rejectionForecast" hidden>
-    <summary id="nextOfferGuide"></summary>
-    <p id="nextOfferEstimate"></p>
-    <p id="forecastBasis"></p>
-  </details>
 </section>
 
 <div class="work-day">
   <p id="workDayStatus" role="status"></p>
-  <button class="sbtn sec" id="closeWorkDayBtn" type="button" onclick="closeWorkDay()" style="flex:none">근무 마감</button>
+  <button class="sbtn sec" id="closeWorkDayBtn" type="button" onclick="closeWorkDay()">근무 마감</button>
 </div>
 
-<div id="sheetSyncStatus" role="status" aria-live="polite" style="padding:6px 16px;font-size:12px;overflow-wrap:anywhere;"></div>
-<div style="width:100%;max-width:540px;align-self:center;padding:0 16px;"><button class="sbtn sec" id="sheetTokenBtn" type="button" onclick="editSheetToken()" style="flex:none;font-size:12px;padding:4px 10px">시트 토큰</button></div>
+<div id="sheetSyncStatus" role="status" aria-live="polite"></div>
+<div class="token-control"><button class="sbtn sec" id="sheetTokenBtn" type="button" onclick="editSheetToken()">시트 토큰</button></div>
 
 <!-- BOTTOM -->
 <div class="bottom">
       <div class="rec-hdr">
         <span class="rec-title">근무 세션</span>
-        <div style="display:flex;gap:4px;align-items:center;">
+        <div class="periods">
           <button class="period-btn active" id="period-7" onclick="setPeriod(7)">7일</button>
           <button class="period-btn" id="period-10" onclick="setPeriod(10)">10일</button>
           <button class="period-btn" id="period-30" onclick="setPeriod(30)">30일</button>
@@ -301,26 +265,41 @@ body.running{background:#0a0d1a;}
   </div>
 </section>
 
+<dialog class="modal" id="tokenDialog" aria-labelledby="tokenTitle" onclose="this.querySelector('form').reset()">
+  <form method="dialog" onsubmit="saveSheetToken(this.elements.token.value)">
+    <h2 class="mo-title" id="tokenTitle">시트 토큰</h2>
+    <label class="break-field">시트 토큰을 붙여넣으세요
+      <input class="time-inp" name="token" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
+    </label>
+    <div class="btn-row">
+      <button type="button" class="sbtn sec" onclick="document.getElementById('tokenDialog').close()">취소</button>
+      <button type="submit" class="sbtn primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- 종료 모달 -->
 <div class="ov" id="endOv">
   <div class="modal">
     <div class="mo-title">기록 저장</div>
-    <div class="time-edit">
-      <div class="time-edit-group">
-        <label class="time-edit-label" for="edit_start_date">실제 시작</label>
-        <input class="time-inp" type="date" id="edit_start_date" onchange="loadPointBaseline(); updateBreakSummary(); previewSessionInputs()">
-        <input class="time-inp" type="time" id="edit_start" aria-label="시작 시각" onchange="loadPointBaseline(); updateBreakSummary(); previewSessionInputs()">
+    <div class="form-card">
+      <div class="time-edit">
+        <div class="time-edit-group">
+          <label class="time-edit-label" for="edit_start_date">실제 시작</label>
+          <input class="time-inp" type="date" id="edit_start_date" onchange="loadPointBaseline(); updateBreakSummary(); previewSessionInputs()">
+          <input class="time-inp" type="time" id="edit_start" aria-label="시작 시각" onchange="loadPointBaseline(); updateBreakSummary(); previewSessionInputs()">
+        </div>
+        <div class="time-edit-group">
+          <label class="time-edit-label" for="edit_end_date">실제 종료</label>
+          <input class="time-inp" type="date" id="edit_end_date" onchange="updateBreakSummary()">
+          <input class="time-inp" type="time" id="edit_end" aria-label="종료 시각" onchange="updateBreakSummary()">
+        </div>
       </div>
-      <div class="time-edit-group">
-        <label class="time-edit-label" for="edit_end_date">실제 종료</label>
-        <input class="time-inp" type="date" id="edit_end_date" onchange="updateBreakSummary()">
-        <input class="time-inp" type="time" id="edit_end" aria-label="종료 시각" onchange="updateBreakSummary()">
-      </div>
-    </div>
-    <div class="time-edit">
-      <div class="time-edit-group">
-        <label class="time-edit-label" for="edit_work_date">근무일 (실적 합산 기준)</label>
-        <input class="time-inp" type="date" id="edit_work_date" onchange="previewSessionInputs()">
+      <div class="time-edit">
+        <div class="time-edit-group">
+          <label class="time-edit-label" for="edit_work_date">근무일 (실적 합산 기준)</label>
+          <input class="time-inp" type="date" id="edit_work_date" onchange="previewSessionInputs()">
+        </div>
       </div>
     </div>
     <details id="breakEdits" hidden>
@@ -339,7 +318,7 @@ body.running{background:#0a0d1a;}
     </fieldset>
     <p class="record-tip" id="breakSummary" role="status" hidden></p>
     <div id="manualResults">
-      <div class="point-grid">
+      <div class="point-grid form-card">
         <label><span>수입 입력 기준</span>
           <select class="time-inp" id="incomeBasis" onchange="previewSessionInputs()">
             <option value="dailyBasic" selected>근무일 누적 기본수입</option>
@@ -450,12 +429,12 @@ body.running{background:#0a0d1a;}
         <span class="result-key">근무시간</span>
         <span class="result-val" id="res-duration">--</span>
       </div>
-      <div class="result-row">
-        <span class="result-key" style="color:var(--baemin);font-size:9px;">배민</span>
+      <div class="result-row" id="res-baemin-row">
+        <span class="result-key baemin">배민</span>
         <span class="result-val baemin" id="res-baemin">--</span>
       </div>
-      <div class="result-row">
-        <span class="result-key" style="color:var(--coupang);font-size:9px;">쿠팡</span>
+      <div class="result-row" id="res-coupang-row">
+        <span class="result-key coupang">쿠팡</span>
         <span class="result-val coupang" id="res-coupang">--</span>
       </div>
       <div class="result-row">
@@ -486,8 +465,8 @@ body.running{background:#0a0d1a;}
         <span class="result-key">2주 예상 누적 수락률</span>
         <span class="result-val" id="res-round-forecast">—</span>
       </div>
-      <div class="pay-grid">
-        <span class="result-key">프로모션</span>
+      <div class="pay-grid" aria-label="프로모션 포함 및 제외">
+        <span></span>
         <span class="result-key">포함</span>
         <span class="result-key">제외</span>
         <span class="result-key">건당</span>
@@ -502,8 +481,8 @@ body.running{background:#0a0d1a;}
     <!-- 오늘 누적 -->
     <div class="result-section">
       <div class="result-section-title" id="res-work-date">근무일 누적</div>
-      <div class="pay-grid">
-        <span class="result-key">프로모션</span>
+      <div class="pay-grid" aria-label="프로모션 포함 및 제외">
+        <span></span>
         <span class="result-key">포함</span>
         <span class="result-key">제외</span>
         <span class="result-key">누적 수입</span>
@@ -524,14 +503,14 @@ body.running{background:#0a0d1a;}
       <div class="result-section-title">목표 대비</div>
       <div class="result-big">
         <div class="result-big-val" id="res-remain">--</div>
-        <div class="result-big-label">남은 금액</div>
+        <div class="result-big-label" id="remainLabel">남은 금액</div>
       </div>
       <div class="pace-bar"><div class="pace-fill" id="res-pace-fill" style="width:0%"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--mu);">
+      <div class="pace-label">
         <span id="res-achieve-pct">0%</span>
         <span id="res-goal-label">목표 --</span>
       </div>
-      <div class="result-row" style="margin-top:8px;">
+      <div class="result-row" id="estimateRow" style="margin-top:8px;">
         <span class="result-key">이 페이스면</span>
         <span class="result-val" id="res-estimate">--</span>
       </div>
@@ -547,30 +526,32 @@ body.running{background:#0a0d1a;}
 <div class="ov result-modal" id="savedResultsOv">
   <form class="modal" novalidate onsubmit="saveSavedResults(event)" oninput="previewSavedSession(this)" aria-labelledby="savedResultsTitle">
     <h2 class="mo-title" id="savedResultsTitle">세션 수정</h2>
-    <label class="break-field">근무일
-      <input class="time-inp" name="workDate" type="date" required>
-    </label>
-    <div class="time-edit">
-      <label class="time-edit-group">실제 시작일
-        <input class="time-inp" name="startDate" type="date" required>
+    <div class="form-card">
+      <label class="break-field">근무일
+        <input class="time-inp" name="workDate" type="date" required>
       </label>
-      <label class="time-edit-group">시작 시각
-        <input class="time-inp" name="startTime" type="time" required>
+      <div class="time-edit">
+        <label class="time-edit-group">실제 시작일
+          <input class="time-inp" name="startDate" type="date" required>
+        </label>
+        <label class="time-edit-group">시작 시각
+          <input class="time-inp" name="startTime" type="time" required>
+        </label>
+      </div>
+      <div class="time-edit">
+        <label class="time-edit-group">실제 종료일
+          <input class="time-inp" name="endDate" type="date" required>
+        </label>
+        <label class="time-edit-group">종료 시각
+          <input class="time-inp" name="endTime" type="time" required>
+        </label>
+      </div>
+      <label class="break-field">휴식시간 (분)
+        <input class="time-inp" name="restMinutes" type="number" min="0" step="1" inputmode="numeric" required>
       </label>
     </div>
-    <div class="time-edit">
-      <label class="time-edit-group">실제 종료일
-        <input class="time-inp" name="endDate" type="date" required>
-      </label>
-      <label class="time-edit-group">종료 시각
-        <input class="time-inp" name="endTime" type="time" required>
-      </label>
-    </div>
-    <label class="break-field">휴식시간 (분)
-      <input class="time-inp" name="restMinutes" type="number" min="0" step="1" inputmode="numeric" required>
-    </label>
     <p class="record-tip" id="savedWorkPreview" aria-live="polite"></p>
-    <div class="point-grid">
+    <div class="point-grid form-card">
       <label><span>수입 입력 기준</span>
         <select class="time-inp" name="incomeBasis" onchange="previewSavedSession(this.form)">
           <option value="dailyBasic" selected>근무일 누적 기본수입</option>
@@ -586,43 +567,51 @@ body.running{background:#0a0d1a;}
       </label>
     </div>
     <p class="record-tip">배민 앱의 배달료는 누적 기본수입에 그대로 적으세요. 이번 세션의 프로모션은 별도 칸에 적으면 총수입에 더해집니다.</p>
-    <label class="break-field"><span id="saved_baemin_basic_label">배민 누적 기본수입 (원)</span>
-      <input class="time-inp" name="baemin_basic" type="number" min="0" step="1" inputmode="numeric">
-    </label>
-    <label class="break-field"><span id="saved_baemin_count_label">배민 누적 완료 (건)</span>
-      <input class="time-inp" name="baemin_count" type="number" min="0" step="1" inputmode="numeric">
-    </label>
-    <label class="break-field">배민 프로모션 (원)
-      <input class="time-inp" name="baemin_promo" type="number" min="0" step="1" inputmode="numeric">
-    </label>
-    <label class="break-field"><span id="saved_coupang_basic_label">쿠팡 누적 기본수입 (원)</span>
-      <input class="time-inp" name="coupang_basic" type="number" min="0" step="1" inputmode="numeric">
-    </label>
-    <label class="break-field"><span id="saved_coupang_count_label">쿠팡 누적 완료 (건)</span>
-      <input class="time-inp" name="coupang_count" type="number" min="0" step="1" inputmode="numeric">
-    </label>
-    <label class="break-field">쿠팡 프로모션 (원)
-      <input class="time-inp" name="coupang_promo" type="number" min="0" step="1" inputmode="numeric">
-    </label>
+    <fieldset><legend>배민</legend>
+      <label class="break-field"><span id="saved_baemin_basic_label">배민 누적 기본수입 (원)</span>
+        <input class="time-inp" name="baemin_basic" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <label class="break-field"><span id="saved_baemin_count_label">배민 누적 완료 (건)</span>
+        <input class="time-inp" name="baemin_count" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <label class="break-field">배민 프로모션 (원)
+        <input class="time-inp" name="baemin_promo" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+    </fieldset>
+    <fieldset><legend>쿠팡</legend>
+      <label class="break-field"><span id="saved_coupang_basic_label">쿠팡 누적 기본수입 (원)</span>
+        <input class="time-inp" name="coupang_basic" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <label class="break-field"><span id="saved_coupang_count_label">쿠팡 누적 완료 (건)</span>
+        <input class="time-inp" name="coupang_count" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <label class="break-field">쿠팡 프로모션 (원)
+        <input class="time-inp" name="coupang_promo" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+    </fieldset>
     <p class="record-tip" id="savedPayPreview" aria-live="polite"></p>
-    <label class="break-field">배민 근무일 누적 거절 (건)
-      <input class="time-inp" name="baemin_daily_rejected" type="number" min="0" step="1" inputmode="numeric">
-    </label>
-    <label class="break-field">배민 이번 세션 거절 (건)
-      <input class="time-inp" name="baemin_rejected" type="number" min="0" step="1" inputmode="numeric">
-    </label>
-    <p class="record-tip">거절은 한 가지 기준으로 입력하세요. 근무일 누적을 입력하면 그날의 마지막 누적값을 사용합니다.</p>
-    <label class="break-field">포인트 산정일
-      <input class="time-inp" name="pointDate" type="date">
-    </label>
-    <label class="break-field">이 세션 종료 당시 배민 회차 누적 (P)
-      <input class="time-inp" name="pointCumulative" type="number" min="0" step="0.1" inputmode="decimal">
-    </label>
-    <label class="break-field">이번 세션 포인트 (P)
-      <input class="time-inp" name="points" type="number" min="0" step="0.1" inputmode="decimal">
-    </label>
-    <p class="record-tip">회차 누적이 있으면 이번 세션 포인트를 자동 계산합니다.</p>
-    <p class="record-tip" id="savedResultsError" role="alert" style="color:#fca5a5"></p>
+    <fieldset><legend>배민 거절</legend>
+      <label class="break-field">배민 근무일 누적 거절 (건)
+        <input class="time-inp" name="baemin_daily_rejected" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <label class="break-field">배민 이번 세션 거절 (건)
+        <input class="time-inp" name="baemin_rejected" type="number" min="0" step="1" inputmode="numeric">
+      </label>
+      <p class="record-tip">거절은 한 가지 기준으로 입력하세요. 근무일 누적을 입력하면 그날의 마지막 누적값을 사용합니다.</p>
+    </fieldset>
+    <fieldset><legend>포인트</legend>
+      <label class="break-field">포인트 산정일
+        <input class="time-inp" name="pointDate" type="date">
+      </label>
+      <label class="break-field">이 세션 종료 당시 배민 회차 누적 (P)
+        <input class="time-inp" name="pointCumulative" type="number" min="0" step="0.1" inputmode="decimal">
+      </label>
+      <label class="break-field">이번 세션 포인트 (P)
+        <input class="time-inp" name="points" type="number" min="0" step="0.1" inputmode="decimal">
+      </label>
+      <p class="record-tip">회차 누적이 있으면 이번 세션 포인트를 자동 계산합니다.</p>
+    </fieldset>
+    <p class="record-tip" id="savedResultsError" role="alert"></p>
     <div class="btn-row">
       <button type="button" class="sbtn sec" onclick="hideOverlay('savedResultsOv')">취소</button>
       <button type="submit" class="sbtn primary">저장</button>
@@ -777,16 +766,26 @@ function updateTopbar() {
   const remain = Math.max(0,goal-t.income);
   document.getElementById('statWorkDayLabel').textContent = date.slice(3).replace('.', '/') + ' 근무일' + (closed ? ' · 마감' : '');
   document.getElementById('statToday').textContent = t.income.toLocaleString() + '원';
-  document.getElementById('statDelivery').textContent = '프로모션 제외 ' + payText(t.delivery);
-  document.getElementById('statHourly').textContent =
-    '시급 ' + payText(t.income, t.mins/60) + ' · 제외 ' + payText(t.delivery, t.mins/60);
+  // 화면 읽기에는 단위와 제외 기준을 한 문장으로, 화면에는 숫자를 별도 줄로 표시한다.
+  const delivery = '제외 ' + payText(t.delivery);
+  const hourly = payText(t.income, t.mins/60);
+  const excluded = '제외 ' + payText(t.delivery, t.mins/60);
+  document.getElementById('statDelivery').textContent = '프로모션 ' + delivery;
+  document.getElementById('deliveryValue').textContent = delivery;
+  document.getElementById('statHourly').textContent = '시급 ' + hourly + ' · ' + excluded;
+  document.getElementById('hourlyValue').textContent = hourly;
+  document.getElementById('hourlyExcluded').textContent = excluded;
   document.getElementById('statDayPoints').textContent = t.points == null ? '—' : formatPoints(t.points);
   document.getElementById('statTodaySub').textContent = t.sessions + '세션';
   document.getElementById('statGoalSub').textContent = remain ? '일 목표까지 ' + remain.toLocaleString() + '원' : '일 목표 달성';
   const hours = Math.floor(t.mins/60);
   const minutes = t.mins%60;
-  document.getElementById('statWorkTime').textContent = '근무 ' + (hours ? hours + '시간 ' : '') + minutes + '분';
-  document.getElementById('statWorkCount').textContent = '배달 ' + t.count.toLocaleString() + '건';
+  const time = (hours ? hours + '시간 ' : '') + minutes + '분';
+  const count = t.count.toLocaleString() + '건';
+  document.getElementById('statWorkTime').textContent = '근무 ' + time;
+  document.getElementById('statWorkCount').textContent = '배달 ' + count;
+  document.getElementById('workTimeValue').textContent = time;
+  document.getElementById('workCountValue').textContent = count;
   renderPointRound();
 }
 
@@ -1588,6 +1587,7 @@ async function workRequest(params, write = false) {
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const result = await response.json();
     if (result.error === 'unauthorized') {
+      document.getElementById('sheetSyncStatus').className = 'warning';
       document.getElementById('sheetSyncStatus').textContent =
         token ? '시트 토큰이 맞지 않습니다. 아래 \'시트 토큰\'을 다시 넣으세요.' : '시트 토큰이 없습니다. 아래 \'시트 토큰 넣기\'를 누르세요.';
       throw new Error('시트 토큰 확인 필요');
@@ -1605,21 +1605,26 @@ function sheetToken() {
 }
 
 function renderTokenStatus() {
-  document.getElementById('sheetTokenBtn').textContent = sheetToken() ? '시트 토큰 ✓' : '시트 토큰 넣기';
+  const button = document.getElementById('sheetTokenBtn');
+  button.textContent = sheetToken() ? '시트 토큰 ✓' : '시트 토큰 넣기';
+  button.className = sheetToken() ? 'sbtn sec configured' : 'sbtn sec';
 }
 
 function editSheetToken() {
-  const input = prompt(sheetToken() ? '새 시트 토큰을 붙여넣으세요 (취소하면 그대로)' : '시트 토큰을 붙여넣으세요', '');
-  if (input === null) return;
+  document.getElementById('tokenDialog').showModal();
+}
+
+function saveSheetToken(input) {
   const value = input.replace(/\s+/g, '');
   if (!value) return;
   localStorage.setItem('sheet_token', value);
   renderTokenStatus();
   const status = document.getElementById('sheetSyncStatus');
+  status.className = '';
   status.textContent = '토큰을 저장했습니다. 시트 연결 확인 중…';
   workRequest({action:'ping'})
-    .then(() => { status.textContent = '시트 연결 확인됨'; refreshWork(); })
-    .catch(err => { if (err.message !== '시트 토큰 확인 필요') status.textContent = '시트 연결 실패: ' + err.message; });
+    .then(() => { status.textContent = ''; refreshWork(); })
+    .catch(err => { status.className = 'warning'; if (err.message !== '시트 토큰 확인 필요') status.textContent = '시트 연결 실패: ' + err.message; });
 }
 
 async function syncWorkRecords() {
@@ -1637,6 +1642,7 @@ async function syncWorkRecords() {
       const closes = workDay.pendingCloses || [];
       const acceptances = workDay.pendingAcceptances || [];
       if (!pending.length && !closes.length && !acceptances.length) break;
+      status.className = '';
       status.textContent = '시트 전송 중 · ' + (pending.length + closes.length + acceptances.length) + '건';
       for (const {pending: ignored, ...record} of pending) {
         const hasManualResults = payFields.some(field => record[field] != null) || record.pointCumulative != null;
@@ -1679,11 +1685,13 @@ async function syncWorkRecords() {
         refreshPointRound();
       }
       const waiting = (workDay.pendingAcceptances || []).length;
+      status.className = waiting ? 'warning' : '';
       status.textContent = waiting ? '수락률 전송 대기 ' + waiting + '건 · ↻ 다시 시도' : '시트 저장 완료';
       if (pending.some(record => Number.isFinite(record.pointCumulative) || Number.isFinite(record.baemin_count) || Number.isFinite(record.baemin_daily_rejected))) refreshPointRound();
     } while (syncRequested);
   } catch (err) {
     const count = readWorkRecords().filter(record => record.pending).length + (workDay.pendingCloses || []).length + (workDay.pendingAcceptances || []).length;
+    status.className = 'warning';
     status.textContent = '기기에 저장됨 · 시트 전송 대기 ' + count + '건 · ↻ 다시 시도';
     console.warn('근무 기록 동기화 실패', err);
   } finally {
@@ -1905,6 +1913,9 @@ function showResult(rec){
   const total = income.total || 0;
   const count=Number(rec.totalCount)||0;
 
+  const bothPlatforms = income.baemin > 0 && income.coupang > 0;
+  document.getElementById('res-baemin-row').hidden = !bothPlatforms;
+  document.getElementById('res-coupang-row').hidden = !bothPlatforms;
   document.getElementById('res-duration').textContent=dur;
   document.getElementById('res-baemin').textContent = income.baemin > 0 ? income.baemin.toLocaleString()+'원' : '-';
   document.getElementById('res-coupang').textContent = income.coupang > 0 ? income.coupang.toLocaleString()+'원' : '-';
@@ -1940,20 +1951,20 @@ function showResult(rec){
   const goal=getDailyGoal();
   const remain=Math.max(0,goal-t.income);
   const pct=Math.min(100,t.income/goal*100);
-  document.getElementById('res-remain').textContent=remain>0?remain.toLocaleString()+'원':'달성!';
+  document.getElementById('res-remain').textContent=remain>0?remain.toLocaleString()+'원':'목표 달성';
+  document.getElementById('remainLabel').hidden = remain <= 0;
   document.getElementById('res-remain').className='result-big-val'+(remain<=0?' positive':'');
   document.getElementById('res-pace-fill').style.width=pct+'%';
   document.getElementById('res-pace-fill').className='pace-fill'+(pct>=100?' over':'');
   document.getElementById('res-achieve-pct').textContent=pct.toFixed(0)+'%';
   document.getElementById('res-goal-label').textContent='목표 '+goal.toLocaleString();
 
+  document.getElementById('estimateRow').hidden = remain <= 0;
   if(remain>0 && t.mins>0 && t.income>0){
     const ratePerMin=t.income/t.mins;
     const minsNeeded=Math.ceil(remain/ratePerMin);
     const h=Math.floor(minsNeeded/60),m=minsNeeded%60;
     document.getElementById('res-estimate').textContent=`약 ${h>0?h+'h ':''}${m}분 더 필요`;
-  } else if(remain<=0){
-    document.getElementById('res-estimate').textContent='목표 달성!';
   } else {
     document.getElementById('res-estimate').textContent='-';
   }
@@ -2223,41 +2234,37 @@ function renderWork() {
     list.textContent = '기록 없음';
     return;
   }
+  const shortDate = date => sessionIsoDate(date).slice(5).replace('-', '/');
   records.forEach(record => {
     const item = document.createElement('button');
     item.type = 'button';
     item.className = 'rec-item work-record';
-    const dates = record.startDate && record.endDate && (record.startDate !== record.date || record.endDate !== record.date)
-      ? ' · 실제 ' + record.startDate + ' → ' + record.endDate : '';
     const label = document.createElement('span');
     label.className = 'rec-l';
-    label.textContent = record.date + ' 근무 · ' + record.startTime + '–' + record.endTime + dates +
-      (record.pending ? ' · 전송 대기' : '');
-    const duration = document.createElement('span');
-    duration.className = 'rec-duration';
-    duration.textContent = /^\d+:\d{2}$/.test(record.duration) ?
-      '소요 ' + roundDuration(workMinutes(record)) : '소요시간 미기록';
-    if (record.points != null && record.points !== '') duration.textContent += ' · ' + formatPoints(Number(record.points));
-    label.append(duration);
+    label.textContent = shortDate(record.date) + ' · ' + record.startTime + '–' + record.endTime;
     const amount = document.createElement('span');
     amount.className = 'rec-r';
     const income = sessionIncome(record);
-    if (record.awaitingResults) {
-      amount.textContent = '실적 입력 대기';
-    } else {
-      for (const [key,title] of [['delivery','배달료'],['promo','프로모션'],['total','총수입']]) {
-        if (income[key] == null) continue;
-        const row = document.createElement('span');
-        row.className = key === 'total' ? 'rec-pay-row rec-pay-total' : 'rec-pay-row';
-        const name = document.createElement('span');
-        name.textContent = title;
-        const value = document.createElement('span');
-        value.textContent = income[key].toLocaleString()+'원';
-        row.append(name,value);
-        amount.append(row);
-      }
+    amount.textContent = record.awaitingResults ? '실적 입력 대기' :
+      income.total == null ? '—' : income.total.toLocaleString() + '원';
+    const duration = document.createElement('span');
+    duration.className = 'rec-duration';
+    const details = [/^\d+:\d{2}$/.test(record.duration) ? roundDuration(workMinutes(record)) : '시간 미기록'];
+    if (record.points != null && record.points !== '') details.push(formatPoints(Number(record.points)));
+    if (!record.awaitingResults) {
+      const pay = [];
+      if (income.delivery != null) pay.push('배달료 ' + income.delivery.toLocaleString());
+      if (income.promo != null) pay.push('프로모션 ' + income.promo.toLocaleString());
+      if (pay.length) details.push(pay.join(' + '));
     }
-    item.append(label,amount);
+    const workDate = sessionIsoDate(record.date);
+    const start = sessionIsoDate(record.startDate);
+    const end = sessionIsoDate(record.endDate);
+    if (start && start !== workDate) details.push('실제 ' + shortDate(start) + ' 시작');
+    if (end && end !== workDate && end !== start) details.push('실제 ' + shortDate(end) + ' 종료');
+    if (record.pending) details.push('전송 대기');
+    duration.textContent = details.join(' · ');
+    item.append(label,amount,duration);
     item.addEventListener('click', () => showResult(record));
     list.append(item);
   });
@@ -2281,6 +2288,7 @@ async function refreshWork() {
   refreshPointRound();
   const status = document.getElementById('status-work');
   try {
+    status.className = 'sync-st';
     status.textContent = '시트 불러오는 중…';
     const days = 31;
     const data = await workRequest({action:'loadWorkSessions', days, includeDistances:1});
@@ -2291,8 +2299,9 @@ async function refreshWork() {
     roundRecordStatus = '';
     storeWorkRecords(reconcileWorkRecords(readWorkRecords(),[...remote,...roundRecordChanges],days));
     renderWork();
-    status.textContent = '시트 기록을 불러왔습니다';
+    status.textContent = '';
   } catch (err) {
+    status.className = 'sync-st warning';
     status.textContent = '시트 연결 실패 · 기기에 저장된 기록 표시';
     roundRecordStatus = roundRecords ? '시트 연결 실패 · 마지막 조회값' : '시트 연결 실패 · 기기 저장 기록';
   } finally {

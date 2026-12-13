@@ -242,7 +242,7 @@ body.running{background:#0a0d1a;}
     <span id="statRoundLabel">배민 2주 누적</span><strong id="statRoundPoints">—</strong>
   </div>
   <div class="round-stat">
-    <span id="statOfficialRateLabel">2주 확정 수락률 · 배민 앱</span><strong id="statOfficialRate">—</strong>
+    <span id="statOfficialRateLabel">2주 확정 수락률 · 배민 앱</span><button type="button" onclick="openAcceptance()" aria-label="확정 수락률 입력">입력</button><strong id="statOfficialRate">—</strong>
   </div>
   <div class="round-stat">
     <span id="statAcceptanceLabel">2주 예상 누적 수락률</span><strong id="statAcceptance">—</strong>
@@ -404,6 +404,13 @@ body.running{background:#0a0d1a;}
     <p class="record-tip" id="closeStaleTip" style="display:none"></p>
     <label class="time-edit-label" for="closeKm">누적 계기판(km) · 선택</label>
     <input class="time-inp" type="text" inputmode="numeric" id="closeKm">
+    <div id="acceptanceFields" hidden>
+      <p class="record-tip">배민 앱 수락률 화면의 기준일을 확인하세요</p>
+      <label>배민 앱 확인일<input class="time-inp" type="date" id="publishedDate" onchange="defaultAsOfDate()"></label>
+      <label>집계 기준일<input class="time-inp" type="date" id="asOfDate"></label>
+      <label>2주 확정 수락률 (%)<input class="time-inp" type="text" inputmode="numeric" id="officialPercent"></label>
+      <button class="sbtn sec" id="skipAcceptance" onclick="confirmWorkClose(true)">아직 안 바뀜 · 건너뛰기</button>
+    </div>
     <p class="record-tip" id="closeError" role="status"></p>
     <div class="btn-row">
       <button class="sbtn sec" id="closeCancelBtn" onclick="cancelWorkClose()">취소</button>
@@ -417,7 +424,7 @@ body.running{background:#0a0d1a;}
     <div class="mo-title" id="startWorkTitle">새 세션의 근무일 선택</div>
     <div class="btn-row">
       <button class="sbtn sec" id="continueClosedBtn" onclick="startWorkSession(workDay.lastClosed.date)"></button>
-      <button class="sbtn primary" id="startTodayBtn" onclick="startWorkSession(todayStr())"></button>
+      <button class="sbtn primary" id="startTodayBtn" onclick="requestWorkStart(currentWorkDayStr())"></button>
     </div>
     <button class="sbtn sec" style="margin-top:8px;width:100%" onclick="hideOverlay('startWorkOv')">취소</button>
   </div>
@@ -839,10 +846,48 @@ function hideOverlay(id) {
 // 계기판(km)을 받고 마감한 뒤 startAfter 근무일로 새 세션을 바로 시작한다.
 let closeThenStart = '';
 
+let acceptanceOnly = false;
+const closeField = id => document.getElementById(id);
+
+function defaultAsOfDate() {
+  const day = new Date(closeField('publishedDate').value + 'T12:00:00');
+  day.setDate(day.getDate() - (new Date().getHours() >= 11 ? 1 : 2));
+  closeField('asOfDate').value = Number.isFinite(+day) ? inputDate(day) : '';
+}
+
+function configureAcceptance(show, only, next) {
+  acceptanceOnly = only;
+  closeField('acceptanceFields').hidden = !show;
+  closeField('skipAcceptance').hidden = !next;
+  closeField('closeKm').style.display = only ? 'none' : '';
+  document.querySelector('label[for="closeKm"]').style.display = only ? 'none' : '';
+  closeField('publishedDate').value = inputDate(new Date());
+  defaultAsOfDate();
+  closeField('officialPercent').value = '';
+}
+
+function openAcceptance(next = '') {
+  hideOverlay('startWorkOv');
+  closeThenStart = next;
+  configureAcceptance(true, true, next);
+  closeField('closeWorkTitle').textContent = '배민 확정 수락률 입력';
+  closeField('closeStaleTip').style.display = 'none';
+  closeField('closeConfirmBtn').textContent = next ? '저장하고 새 세션 시작' : '저장';
+  closeField('closeCancelBtn').textContent = '취소';
+  closeField('closeError').textContent = '';
+  closeField('closeWorkOv').classList.add('show');
+}
+
+function requestWorkStart(day) {
+  if ((workDay.acceptanceDays || []).includes(day)) startWorkSession(day);
+  else openAcceptance(day);
+}
+
 function closeWorkDay(startAfter = '') {
   if (!workDay.openDate || timerState?.running) return;
   closeThenStart = startAfter;
   const stale = !!startAfter;
+  configureAcceptance(stale && !(workDay.acceptanceDays || []).includes(startAfter), false, startAfter);
   document.getElementById('closeWorkTitle').textContent = workDay.openDate + (stale ? ' 근무가 마감 안 됐어요' : ' 근무 마감');
   const tip = document.getElementById('closeStaleTip');
   tip.style.display = stale ? '' : 'none';
@@ -857,7 +902,7 @@ function closeWorkDay(startAfter = '') {
 function cancelWorkClose() {
   hideOverlay('closeWorkOv');
   // 지난 근무일에 이어서 일하는 경우(새벽까지 이어진 근무 등)
-  if (closeThenStart) startWorkSession(workDay.openDate);
+  if (closeThenStart && !acceptanceOnly) startWorkSession(workDay.openDate);
   closeThenStart = '';
 }
 
@@ -867,22 +912,38 @@ function currentWorkDayStr() {
   return `${String(d.getFullYear()).slice(2)}.${p2(d.getMonth()+1)}.${p2(d.getDate())}`;
 }
 
-function confirmWorkClose() {
-  if (!workDay.openDate || timerState?.running) return;
-  const input = document.getElementById('closeKm').value.trim();
-  if (input && (!/^\d+$/.test(input) || !Number.isSafeInteger(Number(input)))) {
-    document.getElementById('closeError').textContent = '누적 계기판을 숫자로 입력하세요.';
-    return;
+function confirmWorkClose(skip = false) {
+  const next = closeThenStart;
+  if (!acceptanceOnly && (!workDay.openDate || timerState?.running)) return;
+  let state = {...workDay};
+  if (!closeField('acceptanceFields').hidden && !skip) {
+    const publishedDate = closeField('publishedDate').value;
+    const asOfDate = closeField('asOfDate').value;
+    const percent = closeField('officialPercent').value.trim();
+    if (!publishedDate || !asOfDate || asOfDate > publishedDate || !/^\d{1,3}$/.test(percent) || Number(percent) > 100) {
+      closeField('closeError').textContent = '확인일과 그 이전 또는 같은 집계 기준일, 0~100 사이 정수 수락률을 입력하세요.';
+      return;
+    }
+    const entry = {acceptanceId:newSessionId(), checkedAt:new Date().toISOString(), publishedDate, asOfDate, rate:Number(percent)/100};
+    state.pendingAcceptances = [...(state.pendingAcceptances || []), entry];
+    state.acceptanceDays = [...new Set([...(state.acceptanceDays || []), next || currentWorkDayStr()])];
   }
-  const close = {
-    date:workDay.openDate, closeId:newSessionId(), closedAt:new Date().toISOString(), km:input
-  };
-  const pendingCloses = [...(workDay.pendingCloses || []), close];
-  if (saveWorkDay({...workDay, openDate:'', lastClosed:close, pendingCloses})) {
+  if (!acceptanceOnly) {
+    const input = document.getElementById('closeKm').value.trim();
+    if (input && (!/^\d+$/.test(input) || !Number.isSafeInteger(Number(input)))) {
+      document.getElementById('closeError').textContent = '누적 계기판을 숫자로 입력하세요.';
+      return;
+    }
+    const close = {
+      date:workDay.openDate, closeId:newSessionId(), closedAt:new Date().toISOString(), km:input
+    };
+    const pendingCloses = [...(workDay.pendingCloses || []), close];
+    state = {...state, openDate:'', lastClosed:close, pendingCloses};
+  }
+  if (saveWorkDay(state)) {
     hideOverlay('closeWorkOv');
     renderWork();
     syncWorkRecords();
-    const next = closeThenStart;
     closeThenStart = '';
     if (next) startWorkSession(next);
   }
@@ -942,7 +1003,7 @@ function handleTimerClick() {
   }
   if (!workDay.openDate && workDay.lastClosed) {
     document.getElementById('continueClosedBtn').textContent = workDay.lastClosed.date + ' 근무에 추가';
-    document.getElementById('startTodayBtn').textContent = todayStr() + ' 새 근무';
+    document.getElementById('startTodayBtn').textContent = currentWorkDayStr() + ' 새 근무';
     document.getElementById('startWorkOv').classList.add('show');
     return;
   }
@@ -951,7 +1012,7 @@ function handleTimerClick() {
     closeWorkDay(currentWorkDayStr());
     return;
   }
-  startWorkSession(workDay.openDate || todayStr());
+  requestWorkStart(workDay.openDate || currentWorkDayStr());
 }
 
 function startWorkSession(workDate) {
@@ -1517,8 +1578,9 @@ async function syncWorkRecords() {
       syncRequested = false;
       const pending = readWorkRecords().filter(record => record.pending);
       const closes = workDay.pendingCloses || [];
-      if (!pending.length && !closes.length) break;
-      status.textContent = '시트 전송 중 · ' + (pending.length + closes.length) + '건';
+      const acceptances = workDay.pendingAcceptances || [];
+      if (!pending.length && !closes.length && !acceptances.length) break;
+      status.textContent = '시트 전송 중 · ' + (pending.length + closes.length + acceptances.length) + '건';
       for (const {pending: ignored, ...record} of pending) {
         const hasManualResults = payFields.some(field => record[field] != null) || record.pointCumulative != null;
         const action = record.baemin_daily_rejected != null ? 'saveWorkSessionV6' :
@@ -1545,11 +1607,18 @@ async function syncWorkRecords() {
         const pendingCloses = (workDay.pendingCloses || []).filter(item => item.closeId !== close.closeId);
         if (!saveWorkDay({...workDay, pendingCloses})) throw new Error('기기 상태 저장 실패');
       }
+      for (const entry of acceptances) {
+        const result = await workRequest({action:'saveOfficialAcceptance', ...entry}, true);
+        if (!result.saved || result.acceptanceId !== entry.acceptanceId) throw new Error('수락률 저장 확인 실패');
+        const remaining = workDay.pendingAcceptances.filter(item => item.acceptanceId !== entry.acceptanceId);
+        if (!saveWorkDay({...workDay, pendingAcceptances:remaining})) throw new Error('기기 상태 저장 실패');
+        refreshPointRound();
+      }
       status.textContent = '시트 저장 완료';
       if (pending.some(record => Number.isFinite(record.pointCumulative) || Number.isFinite(record.baemin_count) || Number.isFinite(record.baemin_daily_rejected))) refreshPointRound();
     } while (syncRequested);
   } catch (err) {
-    const count = readWorkRecords().filter(record => record.pending).length + (workDay.pendingCloses || []).length;
+    const count = readWorkRecords().filter(record => record.pending).length + (workDay.pendingCloses || []).length + (workDay.pendingAcceptances || []).length;
     status.textContent = '기기에 저장됨 · 시트 전송 대기 ' + count + '건 · ↻ 다시 시도';
     console.warn('근무 기록 동기화 실패', err);
   } finally {

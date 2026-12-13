@@ -218,3 +218,34 @@ test('근무시간과 배달 건수가 0이면 포함·제외 단가를 표시�
     assert.equal(value('res-'+key+'-delivery'), '—');
   }
 `));
+
+for (const [name, hour, active, open, closed, recordDate, label, income] of [
+  ['진행 중 세션 우선', 8, '26.12.14', '26.12.13', '', '', '12/14 근무일', '0원'],
+  ['열린 근무일 우선', 8, '', '26.12.13', '', '26.12.14', '12/13 근무일', '0원'],
+  ['새 근무일 기록이 없으면 마지막 마감일 유지', 6, '', '', '26.12.13', '26.12.13', '12/13 근무일 · 마감', '36,000원'],
+  ['새 근무일 기록이 있으면 해당 날짜 표시', 6, '', '', '26.12.13', '26.12.14', '12/14 근무일', '36,000원'],
+  ['기록 없는 새벽은 전날 근무일 표시', 1, '', '', '', '', '12/13 근무일', '0원']
+]) {
+  test('상단 요약 · ' + name, () => app(hour)(paySetup + `
+    timerState = '${active}' ? {running:true, workDate:'${active}'} : null;
+    workDay.openDate = '${open}';
+    workDay.lastClosed = '${closed}' ? {date:'${closed}'} : null;
+    if ('${recordDate}') storeWorkRecords([{...first, date:'${recordDate}'}]);
+    updateTopbar();
+    assert.equal(value('statWorkDayLabel'), '${label}');
+    assert.equal(value('statToday'), '${income}');
+  `));
+}
+
+test('자정 이후 6시 전 마감한 근무일의 두 세션 합계 유지', () => app(1)(paySetup + `
+  workDay.openDate = '';
+  workDay.lastClosed = {date:'26.12.13'};
+  storeWorkRecords([{...first, date:'26.12.13', points:80}, {...second, date:'26.12.13', points:120}]);
+  updateTopbar();
+  assert.equal(value('statWorkDayLabel'), '12/13 근무일 · 마감');
+  assert.equal(value('statToday'), '97,200원');
+  assert.equal(value('statDayPoints'), '200P');
+  assert.equal(value('statWorkTime'), '근무 4시간 0분');
+  assert.equal(value('statWorkCount'), '배달 17건');
+  assert.equal(value('statHourly'), '시급 24,300원 · 제외 21,000원');
+`));

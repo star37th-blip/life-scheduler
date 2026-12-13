@@ -758,12 +758,24 @@ function payText(amount, divisor = 1) {
   return Math.round(amount / divisor).toLocaleString('ko-KR') + '원';
 }
 
+function topbarWorkDay() {
+  const active = timerState?.workDate || workDay.openDate;
+  if (active) return {date:active, closed:false};
+
+  const current = currentWorkDayStr();
+  const last = workDay.lastClosed?.date;
+  if (last && (last === current || !readWorkRecords().some(record => record.date === current))) {
+    return {date:last, closed:true};
+  }
+  return {date:current, closed:false};
+}
+
 function updateTopbar() {
-  const date = timerState?.workDate || workDay.openDate || todayStr();
+  const {date, closed} = topbarWorkDay();
   const t = workDayTotals(date);
   const goal = getDailyGoal();
   const remain = Math.max(0,goal-t.income);
-  document.getElementById('statWorkDayLabel').textContent = date.slice(3).replace('.', '/') + ' 근무일';
+  document.getElementById('statWorkDayLabel').textContent = date.slice(3).replace('.', '/') + ' 근무일' + (closed ? ' · 마감' : '');
   document.getElementById('statToday').textContent = t.income.toLocaleString() + '원';
   document.getElementById('statDelivery').textContent = '프로모션 제외 ' + payText(t.delivery);
   document.getElementById('statHourly').textContent =

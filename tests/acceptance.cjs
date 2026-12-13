@@ -9,7 +9,7 @@ function app(hour) {
   const now = new Date(2026, 11, 14, hour);
   const elements = new Map();
   const element = id => {
-    if (!elements.has(id)) elements.set(id, {style:{}, classList:{add(){}, remove(){}}});
+    if (!elements.has(id)) elements.set(id, {style:{}, classList:{add(){this.shown=true}, remove(){this.shown=false}}});
     return elements.get(id);
   };
   const storage = new Map();
@@ -34,7 +34,7 @@ for (const [hour, expected] of [[1,'2026-12-13'], [6,'2026-12-14']]) {
   `));
 }
 for (const [published, next, completed] of [
-  ['2026-12-13','',false], ['2026-12-14','',true], ['2026-12-13','26.12.13',true]
+  ['2026-12-13','',true], ['2026-12-14','',false], ['2026-12-13','26.12.13',true]
 ]) {
   test((next || '수동')+' 입력 '+published, () => app(1)(`
     renderWork = syncWorkRecords = startWorkSession = () => {};
@@ -98,16 +98,70 @@ test('첫 세션 취소·건너뛰기와 같은 날 재시작, 다음 근무일 
   assert.ok(!timerState?.running);
 `));
 
-test('기존 열린 근무일은 바로 시작하고 지난 근무일은 계기판과 수락률을 함께 표시', () => app(6)(`
-  startVisual = startInterval = () => {};
-  workDay.openDate = currentWorkDayStr();
+test('새벽 1시 통계 입력은 전날 근무일 기준이고 확인일 변경도 반영', () => app(1)(`
+  openAcceptance();
+  assert.equal(closeField('publishedDate').value, '2026-12-13');
+  assert.equal(closeField('asOfDate').value, '2026-12-12');
+  closeField('publishedDate').value = '2026-01-01';
+  defaultAsOfDate();
+  assert.equal(closeField('asOfDate').value, '2025-12-31');
+`));
+
+for (const open of [true, false]) {
+  const setup = `
+    renderWork = syncWorkRecords = startVisual = startInterval = () => {};
+    const previous = '26.12.13';
+    const today = currentWorkDayStr();
+    workDay = ${open ? "{openDate:previous}" : "{lastClosed:{date:previous}}"};
+    handleTimerClick();
+    assert.ok(closeField('startWorkOv').classList.shown);
+    assert.ok(!closeField('closeWorkOv').classList.shown);
+    assert.equal(closeField('continueClosedBtn').textContent, previous + ' 근무에 ${open ? "이어서" : "추가"}');
+    assert.equal(closeField('startTodayBtn').textContent, today + ' 새 근무');
+  `;
+  const status = open ? '미마감' : '마감';
+  test(status+' 당일은 바로 시작', () => app(1)(`
+    startVisual = startInterval = () => {};
+    const day = currentWorkDayStr();
+    workDay = ${open ? "{openDate:day}" : "{lastClosed:{date:day}}"};
+    handleTimerClick();
+    assert.equal(timerState.workDate, day);
+    assert.ok(!closeField('startWorkOv').classList.shown);
+    assert.ok(!closeField('closeWorkOv').classList.shown);
+  `));
+  test(status+' 지난 근무일 선택은 바로 시작', () => app(6)(setup + `
+    closeField('continueClosedBtn').onclick();
+    assert.equal(timerState.workDate, previous);
+    assert.ok(!closeField('closeWorkOv').classList.shown);
+  `));
+  test(status+' 새 근무 선택과 취소, 건너뛰기', () => app(6)(setup + `
+    closeField('startTodayBtn').onclick();
+    assert.ok(!closeField('startWorkOv').classList.shown);
+    assert.ok(closeField('closeWorkOv').classList.shown);
+    assert.equal(closeField('closeKm').style.display, '${open ? "" : "none"}');
+    assert.equal(closeField('acceptanceFields').hidden, false);
+    assert.equal(closeField('publishedDate').value, '2026-12-14');
+    assert.equal(closeField('asOfDate').value, '2026-12-13');
+    cancelWorkClose();
+    assert.ok(!timerState?.running);
+    assert.ok(!closeField('closeWorkOv').classList.shown);
+    handleTimerClick();
+    closeField('startTodayBtn').onclick();
+    confirmWorkClose(true);
+    assert.equal(timerState.workDate, today);
+    assert.equal(needsAcceptance(today), false);
+    assert.equal((workDay.pendingCloses || []).length, ${Number(open)});
+  `));
+}
+
+test('일반 마감과 새 근무일 수락률 입력 완료 후 마감에는 계기판만 표시', () => app(6)(`
+  workDay = {openDate:'26.12.13'};
+  closeWorkDay();
+  assert.equal(closeField('acceptanceFields').hidden, true);
+  cancelWorkClose();
+  workDay.acceptanceDays = [currentWorkDayStr()];
   handleTimerClick();
-  assert.equal(timerState.workDate, currentWorkDayStr());
-  timerState = null;
-  workDay.openDate = '26.12.13';
-  handleTimerClick();
-  assert.equal(closeThenStart, currentWorkDayStr());
+  closeField('startTodayBtn').onclick();
+  assert.equal(closeField('acceptanceFields').hidden, true);
   assert.equal(closeField('closeKm').style.display, '');
-  assert.equal(closeField('acceptanceFields').hidden, false);
-  assert.ok(!timerState?.running);
 `));

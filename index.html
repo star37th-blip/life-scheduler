@@ -410,6 +410,7 @@ body.running{background:#0a0d1a;}
       <label>집계 기준일<input class="time-inp" type="date" id="asOfDate"></label>
       <label>2주 확정 수락률 (%)<input class="time-inp" type="text" inputmode="numeric" id="officialPercent"></label>
       <button class="sbtn sec" id="skipAcceptance" onclick="confirmWorkClose(true)">아직 안 바뀜 · 건너뛰기</button>
+      <p class="record-tip" id="skipAcceptanceTip">나중에 통계 옆 ‘입력’으로 넣을 수 있어요.</p>
     </div>
     <p class="record-tip" id="closeError" role="status"></p>
     <div class="btn-row">
@@ -859,6 +860,7 @@ function configureAcceptance(show, only, next) {
   acceptanceOnly = only;
   closeField('acceptanceFields').hidden = !show;
   closeField('skipAcceptance').hidden = !next;
+  closeField('skipAcceptanceTip').hidden = !next;
   closeField('closeKm').style.display = only ? 'none' : '';
   document.querySelector('label[for="closeKm"]').style.display = only ? 'none' : '';
   closeField('publishedDate').value = inputDate(new Date());
@@ -878,8 +880,13 @@ function openAcceptance(next = '') {
   closeField('closeWorkOv').classList.add('show');
 }
 
+function needsAcceptance(day) {
+  return day !== workDay.openDate && day !== workDay.lastClosed?.date &&
+    !(workDay.acceptanceDays || []).includes(day);
+}
+
 function requestWorkStart(day) {
-  if ((workDay.acceptanceDays || []).includes(day)) startWorkSession(day);
+  if (!needsAcceptance(day)) startWorkSession(day);
   else openAcceptance(day);
 }
 
@@ -887,7 +894,7 @@ function closeWorkDay(startAfter = '') {
   if (!workDay.openDate || timerState?.running) return;
   closeThenStart = startAfter;
   const stale = !!startAfter;
-  configureAcceptance(stale && !(workDay.acceptanceDays || []).includes(startAfter), false, startAfter);
+  configureAcceptance(stale && needsAcceptance(startAfter), false, startAfter);
   document.getElementById('closeWorkTitle').textContent = workDay.openDate + (stale ? ' 근무가 마감 안 됐어요' : ' 근무 마감');
   const tip = document.getElementById('closeStaleTip');
   tip.style.display = stale ? '' : 'none';
@@ -916,6 +923,7 @@ function confirmWorkClose(skip = false) {
   const next = closeThenStart;
   if (!acceptanceOnly && (!workDay.openDate || timerState?.running)) return;
   let state = {...workDay};
+  let acceptanceDay = next;
   if (!closeField('acceptanceFields').hidden && !skip) {
     const publishedDate = closeField('publishedDate').value;
     const asOfDate = closeField('asOfDate').value;
@@ -927,9 +935,7 @@ function confirmWorkClose(skip = false) {
     const entry = {acceptanceId:newSessionId(), checkedAt:new Date().toISOString(), publishedDate, asOfDate, rate:Number(percent)/100};
     state.pendingAcceptances = [...(state.pendingAcceptances || []), entry];
     const checked = new Date(entry.checkedAt);
-    if (next || publishedDate === inputDate(checked)) {
-      state.acceptanceDays = [...new Set([...(state.acceptanceDays || []), next || currentWorkDayStr(checked)])];
-    }
+    if (!next && publishedDate === inputDate(checked)) acceptanceDay = currentWorkDayStr(checked);
   }
   if (!acceptanceOnly) {
     const input = document.getElementById('closeKm').value.trim();
@@ -942,6 +948,9 @@ function confirmWorkClose(skip = false) {
     };
     const pendingCloses = [...(workDay.pendingCloses || []), close];
     state = {...state, openDate:'', lastClosed:close, pendingCloses};
+  }
+  if (acceptanceDay) {
+    state.acceptanceDays = [...new Set([...(state.acceptanceDays || []), acceptanceDay])].sort().slice(-30);
   }
   if (saveWorkDay(state)) {
     hideOverlay('closeWorkOv');

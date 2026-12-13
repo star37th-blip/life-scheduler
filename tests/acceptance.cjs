@@ -75,3 +75,39 @@ test('수락률 실패 뒤 세션 통계 갱신과 재요청 처리', () => app(
   await syncWorkRecords();
   assert.equal(workDay.pendingAcceptances.length, 0);
 `));
+
+test('첫 세션 취소·건너뛰기와 같은 날 재시작, 다음 근무일 시작', () => app(1)(`
+  renderWork = syncWorkRecords = startVisual = startInterval = () => {};
+  const day = currentWorkDayStr();
+  handleTimerClick();
+  assert.equal(closeThenStart, day);
+  assert.equal(closeField('acceptanceFields').hidden, false);
+  cancelWorkClose();
+  assert.ok(!timerState?.running);
+  handleTimerClick();
+  confirmWorkClose(true);
+  assert.equal(timerState.workDate, day);
+  assert.equal(JSON.parse(localStorage.getItem('delivery_work_day')).acceptanceDays.includes(day), true);
+  assert.equal((workDay.pendingAcceptances || []).length, 0);
+  timerState = null;
+  requestWorkStart(day);
+  assert.equal(timerState.workDate, day);
+  timerState = null;
+  requestWorkStart('26.12.14');
+  assert.equal(closeThenStart, '26.12.14');
+  assert.ok(!timerState?.running);
+`));
+
+test('기존 열린 근무일은 바로 시작하고 지난 근무일은 계기판과 수락률을 함께 표시', () => app(6)(`
+  startVisual = startInterval = () => {};
+  workDay.openDate = currentWorkDayStr();
+  handleTimerClick();
+  assert.equal(timerState.workDate, currentWorkDayStr());
+  timerState = null;
+  workDay.openDate = '26.12.13';
+  handleTimerClick();
+  assert.equal(closeThenStart, currentWorkDayStr());
+  assert.equal(closeField('closeKm').style.display, '');
+  assert.equal(closeField('acceptanceFields').hidden, false);
+  assert.ok(!timerState?.running);
+`));

@@ -815,7 +815,7 @@ async function refreshPointRound() {
   const date = inputDate(now);
   try {
     const info = await workRequest({
-      action:'loadDeliveryPointBaseline',pointDate:date,startDate:date,startTime:fmtTime(now)
+      action:'loadDeliveryPointBaseline',pointDate:sessionIsoDate(currentWorkDayStr(now)),startDate:date,startTime:fmtTime(now)
     });
     if (request !== pointRoundRequest) return;
     pointRound = info.roundStart && info.roundEnd ? info : null;
@@ -907,8 +907,8 @@ function cancelWorkClose() {
 }
 
 // 오전 6시 전은 전날 근무일 (배민 수집과 같은 기준). 'YY.MM.DD'
-function currentWorkDayStr() {
-  const d = new Date(Date.now() - 6 * 3600 * 1000);
+function currentWorkDayStr(now = new Date()) {
+  const d = new Date(now.getTime() - 6 * 3600 * 1000);
   return `${String(d.getFullYear()).slice(2)}.${p2(d.getMonth()+1)}.${p2(d.getDate())}`;
 }
 
@@ -926,7 +926,10 @@ function confirmWorkClose(skip = false) {
     }
     const entry = {acceptanceId:newSessionId(), checkedAt:new Date().toISOString(), publishedDate, asOfDate, rate:Number(percent)/100};
     state.pendingAcceptances = [...(state.pendingAcceptances || []), entry];
-    state.acceptanceDays = [...new Set([...(state.acceptanceDays || []), next || currentWorkDayStr()])];
+    const checked = new Date(entry.checkedAt);
+    if (next || publishedDate === inputDate(checked)) {
+      state.acceptanceDays = [...new Set([...(state.acceptanceDays || []), next || currentWorkDayStr(checked)])];
+    }
   }
   if (!acceptanceOnly) {
     const input = document.getElementById('closeKm').value.trim();
@@ -1572,6 +1575,7 @@ async function syncWorkRecords() {
     return;
   }
   syncingWork = true;
+  const failedAcceptances = new Set();
   const status = document.getElementById('sheetSyncStatus');
   try {
     do {
@@ -1608,13 +1612,21 @@ async function syncWorkRecords() {
         if (!saveWorkDay({...workDay, pendingCloses})) throw new Error('기기 상태 저장 실패');
       }
       for (const entry of acceptances) {
-        const result = await workRequest({action:'saveOfficialAcceptance', ...entry}, true);
-        if (!result.saved || result.acceptanceId !== entry.acceptanceId) throw new Error('수락률 저장 확인 실패');
+        if (failedAcceptances.has(entry.acceptanceId)) continue;
+        try {
+          const result = await workRequest({action:'saveOfficialAcceptance', ...entry}, true);
+          if (!result.saved || result.acceptanceId !== entry.acceptanceId) throw new Error('수락률 저장 확인 실패');
+        } catch (err) {
+          failedAcceptances.add(entry.acceptanceId);
+          console.warn('수락률 전송 실패', err);
+          continue;
+        }
         const remaining = workDay.pendingAcceptances.filter(item => item.acceptanceId !== entry.acceptanceId);
         if (!saveWorkDay({...workDay, pendingAcceptances:remaining})) throw new Error('기기 상태 저장 실패');
         refreshPointRound();
       }
-      status.textContent = '시트 저장 완료';
+      const waiting = (workDay.pendingAcceptances || []).length;
+      status.textContent = waiting ? '수락률 전송 대기 ' + waiting + '건 · ↻ 다시 시도' : '시트 저장 완료';
       if (pending.some(record => Number.isFinite(record.pointCumulative) || Number.isFinite(record.baemin_count) || Number.isFinite(record.baemin_daily_rejected))) refreshPointRound();
     } while (syncRequested);
   } catch (err) {
@@ -1907,7 +1919,7 @@ function showAppView(view) {
   });
   if (!showRound) return;
   renderRoundView();
-  if (displayedRoundDate !== inputDate(new Date()) || !roundRecords) refreshWork();
+  if (displayedRoundDate !== currentWorkDayStr() || !roundRecords) refreshWork();
 }
 
 document.querySelectorAll('.round-options button').forEach(button => {
@@ -2069,7 +2081,7 @@ function roundDistanceComparison(records, distances, previousStart, currentStart
 }
 
 function renderRoundView() {
-  const today = inputDate(new Date());
+  const today = sessionIsoDate(currentWorkDayStr());
   const bounds = roundBounds(today,pointRound);
   const {start,end,previousStart,previousEnd,comparisonEnd,currentComparisonEnd,settings} = bounds;
   const records = roundRecords ?? mergeWorkRecords(readWorkRecords());
@@ -2208,7 +2220,7 @@ async function refreshWork() {
   if (loadingWork) return;
   loadingWork = true;
   roundRecordChanges = [];
-  displayedRoundDate = inputDate(new Date());
+  displayedRoundDate = currentWorkDayStr();
   roundRecordStatus = '시트 불러오는 중';
   refreshPointRound();
   const status = document.getElementById('status-work');

@@ -165,3 +165,56 @@ test('일반 마감과 새 근무일 수락률 입력 완료 후 마감에는 �
   assert.equal(closeField('acceptanceFields').hidden, true);
   assert.equal(closeField('closeKm').style.display, '');
 `));
+
+const paySetup = `
+  const date = workDay.openDate = '26.12.14';
+  renderPointRound = () => {};
+  const first = {date, sessionId:'a', startTime:'10:00', duration:'1:30', totalCount:7,
+    baemin_basic:24000, baemin_promo:3000, coupang_basic:8000, coupang_promo:1000, totalPay:36000};
+  const second = {date, sessionId:'b', startTime:'14:00', duration:'2:30', totalCount:10,
+    baemin_basic:52000, baemin_promo:9200, totalPay:61200};
+  const value = id => document.getElementById(id).textContent;
+  function display(records) {
+    storeWorkRecords(records);
+    updateTopbar();
+    showResult(records[0]);
+    return workDayTotals(date);
+  }
+`;
+
+test('두 세션의 프로모션 포함·제외 수입과 근무시간 기준 시급', () => app(18)(paySetup + `
+  const t = display([first, second]);
+  assert.equal(t.mins, 240);
+  assert.equal(t.income, 97200);
+  assert.equal(t.promo, 13200);
+  assert.equal(t.delivery, 84000);
+  assert.equal(value('statDelivery'), '프로모션 제외 84,000원');
+  assert.equal(value('statHourly'), '시급 24,300원 · 제외 21,000원');
+  assert.equal(value('res-per-count'), '5,143원');
+  assert.equal(value('res-per-count-delivery'), '4,571원');
+  assert.equal(value('res-per-hour'), '24,000원');
+  assert.equal(value('res-per-hour-delivery'), '21,333원');
+  assert.equal(value('res-today-total-delivery'), '84,000원');
+  assert.equal(value('res-today-hour'), '24,300원');
+  assert.equal(value('res-today-hour-delivery'), '21,000원');
+`));
+
+test('총액만 있는 세션은 근무일 제외 금액과 시급을 일부 미입력으로 표시', () => app(18)(paySetup + `
+  const t = display([{...second, baemin_basic:null, baemin_promo:''}, first]);
+  assert.equal(t.delivery, null);
+  assert.equal(t.promo, null);
+  assert.equal(value('statDelivery'), '프로모션 제외 일부 미입력');
+  assert.equal(value('statHourly'), '시급 24,300원 · 제외 일부 미입력');
+  assert.equal(value('res-per-hour-delivery'), '—');
+  assert.equal(value('res-today-total-delivery'), '일부 미입력');
+  assert.equal(value('res-today-hour-delivery'), '일부 미입력');
+`));
+
+test('근무시간과 배달 건수가 0이면 포함·제외 단가를 표시하지 않음', () => app(18)(paySetup + `
+  display([{...first, duration:'0:00', totalCount:0}]);
+  assert.equal(value('statHourly'), '시급 — · 제외 —');
+  for (const key of ['per-count','per-hour','today-hour']) {
+    assert.equal(value('res-'+key), '—');
+    assert.equal(value('res-'+key+'-delivery'), '—');
+  }
+`));

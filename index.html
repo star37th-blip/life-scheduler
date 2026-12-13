@@ -78,7 +78,12 @@ body.running{background:#0a0d1a;}
 .s-val{font:700 clamp(17px,5vw,24px)/1.25 var(--mono);margin:3px 0;font-variant-numeric:tabular-nums;}
 .stat-card:nth-child(2) .s-val{color:#a8cdfd;}
 .summary-meta,.round-stat{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;}
-.summary-meta{padding:10px 2px;color:#d4d4d8;}
+.summary-meta{padding:10px 2px;color:#d4d4d8;flex-wrap:wrap;}
+#statHourly{flex-basis:100%;font-variant-numeric:tabular-nums;}
+#statDelivery{margin-bottom:3px;color:#d4d4d8;word-break:keep-all;}
+.pay-grid{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:8px 4px;align-items:baseline;margin-top:6px;text-align:right;}
+.pay-grid .result-val{font-size:clamp(12px,3.5vw,14px);}
+.pay-grid .result-key:nth-child(3n+1){text-align:left;}
 .round-stat{border-top:1px solid var(--bd2);padding:10px 2px 2px;color:#b4bac4;}
 .forecast-hint{padding:8px 2px 2px;color:#c4c4cc;font-size:12px;line-height:1.4;}
 .forecast-hint summary{cursor:pointer;}
@@ -227,6 +232,7 @@ body.running{background:#0a0d1a;}
     <div class="stat-card">
       <div class="s-label">근무일 수입</div>
       <div class="s-val" id="statToday">—</div>
+      <div class="s-sub" id="statDelivery"></div>
       <div class="s-sub" id="statGoalSub"></div>
     </div>
     <div class="stat-card">
@@ -237,6 +243,7 @@ body.running{background:#0a0d1a;}
   </div>
   <div class="summary-meta">
     <span id="statWorkTime">근무 0분</span><span id="statWorkCount">배달 0건</span>
+    <span id="statHourly"></span>
   </div>
   <div class="round-stat">
     <span id="statRoundLabel">배민 2주 누적</span><strong id="statRoundPoints">—</strong>
@@ -479,22 +486,32 @@ body.running{background:#0a0d1a;}
         <span class="result-key">2주 예상 누적 수락률</span>
         <span class="result-val" id="res-round-forecast">—</span>
       </div>
-      <div class="result-row">
+      <div class="pay-grid">
+        <span class="result-key">프로모션</span>
+        <span class="result-key">포함</span>
+        <span class="result-key">제외</span>
         <span class="result-key">건당</span>
-        <span class="result-val" id="res-per-count">--</span>
-      </div>
-      <div class="result-row">
+        <span class="result-val" id="res-per-count">—</span>
+        <span class="result-val" id="res-per-count-delivery">—</span>
         <span class="result-key">시간당</span>
-        <span class="result-val" id="res-per-hour">--</span>
+        <span class="result-val" id="res-per-hour">—</span>
+        <span class="result-val" id="res-per-hour-delivery">—</span>
       </div>
     </div>
 
     <!-- 오늘 누적 -->
     <div class="result-section">
       <div class="result-section-title" id="res-work-date">근무일 누적</div>
-      <div class="result-row">
+      <div class="pay-grid">
+        <span class="result-key">프로모션</span>
+        <span class="result-key">포함</span>
+        <span class="result-key">제외</span>
         <span class="result-key">누적 수입</span>
-        <span class="result-val" id="res-today-total">--</span>
+        <span class="result-val" id="res-today-total">—</span>
+        <span class="result-val" id="res-today-total-delivery">—</span>
+        <span class="result-key">시급</span>
+        <span class="result-val" id="res-today-hour">—</span>
+        <span class="result-val" id="res-today-hour-delivery">—</span>
       </div>
       <div class="result-row">
         <span class="result-key">누적 시간</span>
@@ -720,14 +737,25 @@ function workMinutes(record) {
 
 function workDayTotals(date) {
   const sessions = readWorkRecords().filter(record => record.date === date);
+  const amounts = sessions.map(sessionIncome);
+  // 총액만 있는 세션은 프로모션을 0원으로 추정하지 않고 근무일 제외 금액과 시급을 미입력으로 표시한다.
+  const complete = amounts.every(amount => amount.delivery != null);
   const pointRecords = sessions.filter(record => Number.isFinite(record.points));
   return {
     points:pointRecords.length ? pointRecords.reduce((sum,record) => sum + record.points,0) : null,
-    income: sessions.reduce((sum, record) => sum + (Number(record.totalPay) || 0), 0),
+    income: amounts.reduce((sum, amount) => sum + (amount.total || 0), 0),
+    delivery: complete ? amounts.reduce((sum, amount) => sum + amount.delivery, 0) : null,
+    promo: complete ? amounts.reduce((sum, amount) => sum + amount.promo, 0) : null,
     mins: sessions.reduce((sum, record) => sum + workMinutes(record), 0),
     count: sessions.reduce((sum, record) => sum + (Number(record.totalCount) || 0), 0),
     sessions: sessions.length
   };
+}
+
+function payText(amount, divisor = 1) {
+  if (!(divisor > 0)) return '—';
+  if (amount == null) return '일부 미입력';
+  return Math.round(amount / divisor).toLocaleString('ko-KR') + '원';
 }
 
 function updateTopbar() {
@@ -737,6 +765,9 @@ function updateTopbar() {
   const remain = Math.max(0,goal-t.income);
   document.getElementById('statWorkDayLabel').textContent = date.slice(3).replace('.', '/') + ' 근무일';
   document.getElementById('statToday').textContent = t.income.toLocaleString() + '원';
+  document.getElementById('statDelivery').textContent = '프로모션 제외 ' + payText(t.delivery);
+  document.getElementById('statHourly').textContent =
+    '시급 ' + payText(t.income, t.mins/60) + ' · 제외 ' + payText(t.delivery, t.mins/60);
   document.getElementById('statDayPoints').textContent = t.points == null ? '—' : formatPoints(t.points);
   document.getElementById('statTodaySub').textContent = t.sessions + '세션';
   document.getElementById('statGoalSub').textContent = remain ? '일 목표까지 ' + remain.toLocaleString() + '원' : '일 목표 달성';
@@ -1861,8 +1892,6 @@ function showResult(rec){
   const income = sessionIncome(rec);
   const total = income.total || 0;
   const count=Number(rec.totalCount)||0;
-  const perCount=count>0?Math.round(total/count):0;
-  const perHour=hours>0?Math.round(total/hours):0;
 
   document.getElementById('res-duration').textContent=dur;
   document.getElementById('res-baemin').textContent = income.baemin > 0 ? income.baemin.toLocaleString()+'원' : '-';
@@ -1882,13 +1911,18 @@ function showResult(rec){
   stored.textContent = dailyRejected != null ? dailyRejected.toLocaleString() + '건' :
     acceptance == null ? '—' : formatRate(acceptance) + ' · 수행 ' + rec.baemin_count + ' / 거절 ' + rec.baemin_rejected;
   renderAcceptanceForecast();
-  document.getElementById('res-per-count').textContent=perCount>0?perCount.toLocaleString()+'원':'-';
-  document.getElementById('res-per-hour').textContent=perHour>0?perHour.toLocaleString()+'원':'-';
+  document.getElementById('res-per-count').textContent = total > 0 ? payText(total, count) : '—';
+  document.getElementById('res-per-hour').textContent = total > 0 ? payText(total, hours) : '—';
+  document.getElementById('res-per-count-delivery').textContent = income.delivery == null ? '—' : payText(income.delivery, count);
+  document.getElementById('res-per-hour-delivery').textContent = income.delivery == null ? '—' : payText(income.delivery, hours);
 
   const t = workDayTotals(rec.date);
   document.getElementById('res-work-date').textContent = rec.date + ' 근무일 누적';
   const todayH=(t.mins/60).toFixed(1);
   document.getElementById('res-today-total').textContent=t.income.toLocaleString()+'원';
+  document.getElementById('res-today-total-delivery').textContent = payText(t.delivery);
+  document.getElementById('res-today-hour').textContent = payText(t.income, t.mins/60);
+  document.getElementById('res-today-hour-delivery').textContent = payText(t.delivery, t.mins/60);
   document.getElementById('res-today-hours').textContent=todayH+'h · '+t.count+'건';
 
   const goal=getDailyGoal();

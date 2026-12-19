@@ -699,10 +699,20 @@ function legacyKey(record) {
     ...payFields.map(field => Number(record[field]) || 0)]);
 }
 
+// 시트에 날짜만 있고 시각·실적이 모두 빈 줄은 세션이 아니다. 전송 대기 기록은 항상 남긴다.
+function isBlankWorkRecord(record) {
+  if (record.pending) return false;
+  const isTime = value => /^\d{1,2}:\d{2}$/.test(String(value ?? '').trim());
+  if (isTime(record.startTime) || isTime(record.endTime) || workMinutes(record) > 0) return false;
+  return [...payFields,'totalPay','totalCount','points','pointCumulative','baemin_rejected','baemin_daily_rejected']
+    .every(field => record[field] == null || String(record[field]).trim() === '' || Number(record[field]) === 0);
+}
+
 function mergeWorkRecords(records) {
   const byId = new Map();
   const legacy = new Map();
   for (const record of records) {
+    if (isBlankWorkRecord(record)) continue;
     const key = legacyKey(record);
     if (record.sessionId) byId.set(record.sessionId, record);
     else legacy.set(key, record);
@@ -717,16 +727,11 @@ function mergeWorkRecords(records) {
 }
 
 function reconcileWorkRecords(local, remote, days, now = new Date()) {
-  const serverIds = new Set(remote.map(record => record.sessionId).filter(Boolean));
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate()-days+1);
   const firstDate = fmtDate(cutoff);
-  const retained = local.filter(record => {
-    // Keep unsent drafts and records outside the server query.
-    const canRemove = record.sessionId && record.pending === false && record.awaitingResults &&
-      record.date >= firstDate;
-    return !canRemove || serverIds.has(record.sessionId);
-  });
+  // 조회 기간 안에서는 시트가 기준이다. 시트에 없는 전송 완료 기록은 버리고, 미전송 기록과 기간 밖 기록만 남긴다.
+  const retained = local.filter(record => record.pending !== false || record.date < firstDate);
   return mergeWorkRecords([...retained, ...remote]);
 }
 

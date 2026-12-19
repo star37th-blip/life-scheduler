@@ -9,7 +9,7 @@ function app(hour) {
   const now = new Date(2026, 11, 14, hour);
   const elements = new Map();
   const element = id => {
-    if (!elements.has(id)) elements.set(id, {style:{}, classList:{add(){this.shown=true}, remove(){this.shown=false}}});
+    if (!elements.has(id)) elements.set(id, {style:{}, classList:{add(){this.shown=true}, remove(){this.shown=false}, contains(){return !!this.shown}}, hidden:true});
     return elements.get(id);
   };
   const storage = new Map();
@@ -248,4 +248,55 @@ test('자정 이후 6시 전 마감한 근무일의 두 세션 합계 유지', (
   assert.equal(value('statWorkTime'), '근무 4시간 0분');
   assert.equal(value('statWorkCount'), '배달 17건');
   assert.equal(value('statHourly'), '시급 24,300원 · 제외 21,000원');
+`));
+
+const blankRow = `
+  const blank = date => ({date, startTime:'00000', endTime:'00000', duration:'', baemin_basic:'', baemin_count:'',
+    baemin_promo:'', baemin_rejected:null, baemin_daily_rejected:null, coupang_basic:'', coupang_count:'',
+    coupang_promo:'', totalPay:'', totalCount:'', sessionId:'', startDate:'', endDate:'', points:null,
+    pointCumulative:null, pointDate:'', awaitingResults:false, pending:false});
+`;
+
+test('시트에서 지운 줄은 새로고침하면 사라지고 미전송·기간 밖 기록은 남음', () => app(18)(paySetup + blankRow + `
+  renderWork = syncWorkRecords = refreshPointRound = () => {};
+  const at = (sessionId, date, pending) => ({...first, sessionId, date, pending});
+  // 예전 버전이 저장해 둔 사본처럼 합치기 과정을 거치지 않고 넣는다.
+  localStorage.setItem('work_recs', JSON.stringify([
+    at('deleted','26.12.13',false), {...at('','26.12.12',false), startTime:'09:00'},
+    at('unsent','26.12.13',true), at('old','26.10.01',false), blank('26.12.28'), blank('26.12.14')
+  ]));
+  workRequest = async () => ({records:[{...second, sessionId:'sheet'}]});
+  await refreshWork();
+  assert.equal(readWorkRecords().map(r => r.sessionId).join(','), 'sheet,unsent,old');
+`));
+
+test('불러오는 중 전송이 끝난 세션은 남고, 연결 실패 때는 기기 기록을 유지', () => app(18)(paySetup + `
+  renderWork = syncWorkRecords = refreshPointRound = () => {};
+  storeWorkRecords([{...first, pending:true}]);
+  workRequest = async () => {
+    storeWorkRecords([{...first, pending:false}]);
+    roundRecordChanges.push({...first, pending:false});
+    return {records:[]};
+  };
+  await refreshWork();
+  assert.equal(readWorkRecords().length, 1);
+  workRequest = async () => { throw Error('offline'); };
+  await refreshWork();
+  assert.equal(readWorkRecords().length, 1);
+`));
+
+test('시트에 날짜만 있는 줄이 있어도 목록·세션 수·미입력 계산에서 제외', () => app(18)(paySetup + blankRow + `
+  renderWork = syncWorkRecords = refreshPointRound = () => {};
+  const midnight = {...blank(date), sessionId:'draft', startTime:'00:00', endTime:'00:00', awaitingResults:true};
+  workRequest = async () => ({records:[blank('26.12.28'), blank(date), first, second, midnight]});
+  await refreshWork();
+  assert.equal(readWorkRecords().length, 3);
+  assert.equal(roundRecords.length, 3);
+  workRequest = async () => ({records:[blank(date), first, second]});
+  await refreshWork();
+  const t = workDayTotals(date);
+  assert.equal(t.sessions, 2);
+  assert.equal(t.delivery, 84000);
+  updateTopbar();
+  assert.equal(value('statDelivery'), '프로모션 제외 84,000원');
 `));
